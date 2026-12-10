@@ -1,130 +1,90 @@
 "use client";
 
+import { useGLTF } from "@react-three/drei";
 import { useMemo } from "react";
 import {
+  AnimationMixer,
+  Box3,
   BufferGeometry,
-  CatmullRomCurve3,
-  CylinderGeometry,
-  ExtrudeGeometry,
   Group,
   Line,
   LineBasicMaterial,
   Mesh,
-  MeshPhysicalMaterial,
-  MeshStandardMaterial,
-  Shape,
-  TorusGeometry,
-  TubeGeometry,
   Vector3,
+  type Object3D,
 } from "three";
-import { segment } from "@/lib/easing";
-import { sampleCutPath, type CutPath } from "@/lib/garment-geometry";
-import { ATELIER_TIMELINE } from "@/lib/timeline";
+import { clone as cloneSkeleton } from "three/examples/jsm/utils/SkeletonUtils.js";
+import { ATELIER_SCANS } from "@/lib/assets";
+import { clamp, segment } from "@/lib/easing";
+import { sampleCutPath, UNITS_PER_METRE, type CutPath } from "@/lib/garment-geometry";
+import { ATELIER_TIMELINE, CUT_FOLLOW } from "@/lib/timeline";
 import { cutDistance } from "./Garment";
-import { useAtelierFrame, useBuilt } from "./useAtelierProgress";
+import { atelierState, useAtelierFrame, useBuilt } from "./useAtelierProgress";
 
 const LOOK_AHEAD = 0.22;
-/** Blade strokes per world unit travelled. */
-const STROKES_PER_UNIT = 6.5;
 
-const bladeShape = (): Shape => {
-  const shape = new Shape();
-  shape.moveTo(-0.06, -0.03);
-  shape.quadraticCurveTo(0.4, -0.05, 1.12, -0.006);
-  shape.lineTo(1.14, 0);
-  shape.quadraticCurveTo(0.45, 0.022, -0.06, 0.038);
-  shape.lineTo(-0.09, 0);
-  shape.closePath();
-  return shape;
-};
+/** Blade strokes per world unit travelled: a full snip covers about 6 cm of cloth. */
+const STROKES_PER_UNIT = 4.5;
+
+/** Real tailor's shears are about 28 cm long. */
+const SHEARS_LENGTH = 0.28 * UNITS_PER_METRE;
+/** In the scan's animation the blades are closed at 0 s and fully open at this time. */
+const OPEN_TIME = 1.03;
 
 /**
- * One half of the shears: a bevelled steel blade, and a black handle bent up
- * and back (so the blades can lie flat on the table) ending in a ring. The
- * lower ring is bigger, for the fingers.
+ * Lays the scanned shears flat with the blades pointing along +x and the pivot screw at the
+ * origin, so the pivot rides the cut line. The scan's own open/close animation is scrubbed.
  */
-const buildHalf = (side: 1 | -1, steel: MeshPhysicalMaterial, handle: MeshStandardMaterial): Group => {
-  const half = new Group();
-  const lift = side > 0 ? 0.02 : 0;
-
-  const blade = new Mesh(
-    new ExtrudeGeometry(bladeShape(), {
-      depth: 0.014,
-      bevelEnabled: true,
-      bevelThickness: 0.004,
-      bevelSize: 0.005,
-      bevelSegments: 3,
-      curveSegments: 24,
-    }),
-    steel,
-  );
-  blade.rotation.x = -Math.PI / 2;
-  blade.position.y = lift;
-  blade.scale.z = side;
-  blade.castShadow = true;
-  half.add(blade);
-
-  const ringRadius = side > 0 ? 0.085 : 0.115;
-  const ringCentre = new Vector3(side > 0 ? -0.44 : -0.47, 0.075 + lift, side * (side > 0 ? 0.13 : 0.17));
-  const bend = new CatmullRomCurve3([
-    new Vector3(-0.05, lift + 0.008, side * 0.01),
-    new Vector3(-0.16, lift + 0.03, side * 0.035),
-    new Vector3(-0.26, lift + 0.07, side * 0.07),
-    ringCentre.clone().add(new Vector3(ringRadius * 0.9, 0, -side * ringRadius * 0.3)),
-  ]);
-  const arm = new Mesh(new TubeGeometry(bend, 24, 0.026, 12, false), handle);
-  arm.castShadow = true;
-  half.add(arm);
-
-  const ring = new Mesh(new TorusGeometry(ringRadius, 0.028, 14, 40), handle);
-  ring.rotation.x = Math.PI / 2;
-  ring.position.copy(ringCentre);
-  ring.scale.set(1.2, 1, 1);
-  ring.castShadow = true;
-  half.add(ring);
-  return half;
+const fitShears = (scene: Object3D, length: number): Group => {
+  const model = cloneSkeleton(scene);
+  model.updateMatrixWorld(true);
+  const size = new Box3().setFromObject(model).getSize(new Vector3());
+  const scale = length / Math.max(size.x, size.y, size.z);
+  model.traverse((object) => {
+    if (object instanceof Mesh) object.castShadow = true;
+  });
+  const flat = new Group();
+  flat.add(model);
+  flat.rotation.set(-Math.PI / 2, Math.PI, 0, "YXZ");
+  flat.scale.setScalar(scale);
+  flat.updateMatrixWorld(true);
+  const screw = model.getObjectByName("3_high__0");
+  const pivot = new Box3().setFromObject(screw ?? model).getCenter(new Vector3());
+  const outer = new Group();
+  outer.add(flat);
+  flat.position.sub(pivot);
+  return outer;
 };
 
 /** Stage 2: tailor's shears cut around every outline in turn, leaving a cut line behind. */
 export const Shears = ({ cutPath }: { readonly cutPath: CutPath }) => {
+  const { scene, animations } = useGLTF(ATELIER_SCANS.models.shears);
   const built = useBuilt(
     () => {
       const group = new Group();
-      const steel = new MeshPhysicalMaterial({
-        color: 0xe3e7ea,
-        roughness: 0.16,
-        metalness: 1,
-        envMapIntensity: 1.4,
-        clearcoat: 0.4,
-        clearcoatRoughness: 0.2,
-      });
-      const handle = new MeshStandardMaterial({ color: 0x141414, roughness: 0.42, metalness: 0.1 });
-      const brass = new MeshStandardMaterial({ color: 0xc9a24a, roughness: 0.28, metalness: 0.95 });
-
-      const shears = new Group();
-      const upper = buildHalf(1, steel, handle);
-      const lower = buildHalf(-1, steel, handle);
-      const pivot = new Mesh(new CylinderGeometry(0.026, 0.026, 0.055, 20), brass);
-      pivot.position.y = 0.02;
-      shears.add(upper, lower, pivot);
-      shears.scale.setScalar(1.35);
+      const shears = fitShears(scene, SHEARS_LENGTH);
       shears.visible = false;
       group.add(shears);
+      const mixer = new AnimationMixer(shears);
+      const clip = animations[0];
+      const blades = clip ? mixer.clipAction(clip) : null;
+      blades?.play();
+      if (blades) blades.paused = true;
 
       const cutLineGeometry = new BufferGeometry().setFromPoints(cutPath.points.map((v) => v.clone().setY(0.07)));
       cutLineGeometry.setDrawRange(0, 0);
       const cutLineMaterial = new LineBasicMaterial({ color: 0x2c1c14, transparent: true, opacity: 0.85 });
       const cutLine = new Line(cutLineGeometry, cutLineMaterial);
       group.add(cutLine);
-      return { group, shears, upper, lower, cutLine, cutLineMaterial };
+      return { group, shears, mixer, blades, cutLine, cutLineMaterial };
     },
     undefined,
-    [cutPath],
+    [cutPath, scene, animations],
   );
-  const scratch = useMemo(() => ({ at: new Vector3(), ahead: new Vector3(), behind: new Vector3() }), []);
+  const scratch = useMemo(() => ({ at: new Vector3(), ahead: new Vector3(), behind: new Vector3(), sample: new Vector3(), focus: new Vector3() }), []);
 
   useAtelierFrame((p) => {
-    const { shears, upper, lower, cutLine, cutLineMaterial } = built;
+    const { shears, mixer, blades, cutLine, cutLineMaterial } = built;
     const progress = segment(p, ...ATELIER_TIMELINE.cut);
     const d = cutDistance(p, cutPath);
     shears.visible = progress > 0 && progress < 1;
@@ -133,22 +93,41 @@ export const Shears = ({ cutPath }: { readonly cutPath: CutPath }) => {
     cutLine.geometry.setDrawRange(0, next);
     cutLineMaterial.opacity = 0.85 * (1 - segment(p, 0.36, 0.39));
     cutLine.visible = progress > 0 && p < 0.4;
+
+    // Camera focus: the cut path averaged over ~1.2 units, so corners don't jerk the view.
+    const { focus } = atelierState;
+    focus.weight = segment(p, ...CUT_FOLLOW.easeIn) * (1 - segment(p, ...CUT_FOLLOW.easeOut));
+    if (focus.weight > 0) {
+      scratch.focus.set(0, 0, 0);
+      for (let k = -2; k <= 2; k++) {
+        sampleCutPath(cutPath, clamp(d + k * 0.3, 0, cutPath.total), scratch.sample);
+        scratch.focus.add(scratch.sample);
+      }
+      scratch.focus.multiplyScalar(1 / 5);
+      shears.parent?.localToWorld(scratch.focus);
+      focus.x = scratch.focus.x;
+      focus.y = scratch.focus.y;
+      focus.z = scratch.focus.z;
+    }
     if (!shears.visible) return;
 
     // Steer by a look-ahead tangent so corners turn smoothly instead of snapping.
     sampleCutPath(cutPath, Math.min(cutPath.total, d + LOOK_AHEAD), scratch.ahead);
     sampleCutPath(cutPath, Math.max(0, d - LOOK_AHEAD), scratch.behind);
     const dir = scratch.ahead.sub(scratch.behind);
-    shears.position.copy(scratch.at).setY(0.085 + Math.sin(d * 6) * 0.004);
+    // The lower blade glides on the cloth; the handles ride a little higher.
+    shears.position.copy(scratch.at).setY(0.075 + Math.sin(d * 6) * 0.002);
     shears.rotation.set(0, -Math.atan2(dir.z, dir.x), 0);
-    shears.rotateX(0.14);
-    shears.rotateZ(Math.sin(d * STROKES_PER_UNIT * Math.PI * 2) * 0.03);
+    shears.rotateX(0.08);
+    shears.rotateZ(0.05 + Math.sin(d * STROKES_PER_UNIT * Math.PI * 2) * 0.02);
 
     // Blades open and close in time with travel: a slow open, a quick snip.
     const stroke = (d * STROKES_PER_UNIT) % 1;
     const open = 0.34 * (stroke < 0.7 ? 1 - stroke / 0.7 : (stroke - 0.7) / 0.3);
-    upper.rotation.y = open * 0.5;
-    lower.rotation.y = -open * 0.5;
+    if (blades) {
+      blades.time = (open / 0.34) * OPEN_TIME;
+      mixer.update(0);
+    }
   });
 
   return <primitive object={built.group} />;

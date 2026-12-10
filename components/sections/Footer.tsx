@@ -1,3 +1,4 @@
+import { MODEL_CREDITS } from "@/lib/assets";
 import { INSTAGRAM_HANDLE, INSTAGRAM_URL } from "@/lib/contact";
 import { Logo } from "../brand/Logo";
 
@@ -30,6 +31,20 @@ export const Footer = () => (
       <span>© 2026 AG Couture</span>
       <span>Esteem personified.</span>
     </div>
+    <details className="mx-auto mt-4 max-w-[1240px] text-xs text-[#bfa98e]">
+      <summary className="cursor-pointer select-none">3D atelier credits</summary>
+      <ul className="mt-2 space-y-1">
+        {MODEL_CREDITS.map((credit) => (
+          <li key={credit.url}>
+            <a href={credit.url} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
+              {credit.work}
+            </a>{" "}
+            by {credit.author}, {credit.licence}
+          </li>
+        ))}
+        <li>Fabric, oak and studio light scans: Poly Haven, CC0</li>
+      </ul>
+    </details>
     <Logo showTagline={false} decorative className="pointer-events-none mx-auto mt-10 block w-[min(560px,80vw)] text-[#3a1219]" />
   </footer>
 );

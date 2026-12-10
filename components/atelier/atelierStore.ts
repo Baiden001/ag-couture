@@ -16,6 +16,8 @@ export const atelierState = {
   ambient: false,
   /** Freeze progress at a value (visual checkpoints / stills). */
   locked: null as number | null,
+  /** A point the camera should lean in to follow (world units), and how strongly (0–1). */
+  focus: { x: 0, y: 0, z: 0, weight: 0 },
 };
 
 let requestFrame: (() => void) | null = null;

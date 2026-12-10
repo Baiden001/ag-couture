@@ -31,7 +31,7 @@ export const ATELIER_STEPS: readonly AtelierStep[] = [
   {
     kicker: "Stage 4 · The sewing",
     title: "Sewn seam by seam.",
-    body: "Side seams, waist and placket are stitched, the pins come out and the buttons go on — finished by hand.",
+    body: "The long seams run through the treadle machine, a lockstitch every few millimetres. Then the pins come out and every button is sewn on by hand.",
   },
   {
     kicker: "Stage 5 · Presentation",

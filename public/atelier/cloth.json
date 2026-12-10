@@ -1,0 +1,59 @@
+{
+  "p0": 0.46599999999999997,
+  "frameP": 0.0035,
+  "frames": 59,
+  "min": [
+    -9.38703727722168,
+    0.4864225387573242,
+    -6.06240177154541
+  ],
+  "scale": 0.0008,
+  "offset": 32500,
+  "panels": [
+    {
+      "id": "bodiceFrontRight",
+      "vertexCount": 285,
+      "firstFrame": 1
+    },
+    {
+      "id": "bodiceFrontLeft",
+      "vertexCount": 285,
+      "firstFrame": 3
+    },
+    {
+      "id": "bodiceBack",
+      "vertexCount": 525,
+      "firstFrame": 5
+    },
+    {
+      "id": "skirtFrontRight",
+      "vertexCount": 703,
+      "firstFrame": 7
+    },
+    {
+      "id": "skirtFrontLeft",
+      "vertexCount": 703,
+      "firstFrame": 9
+    },
+    {
+      "id": "skirtBack",
+      "vertexCount": 1295,
+      "firstFrame": 11
+    },
+    {
+      "id": "sleeveRight",
+      "vertexCount": 675,
+      "firstFrame": 13
+    },
+    {
+      "id": "sleeveLeft",
+      "vertexCount": 675,
+      "firstFrame": 15
+    },
+    {
+      "id": "collar",
+      "vertexCount": 123,
+      "firstFrame": 17
+    }
+  ]
+}

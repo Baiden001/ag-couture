@@ -4,7 +4,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
 import { CatmullRomCurve3, PerspectiveCamera, Vector3 } from "three";
 import { clamp, damp, lerp, segment, smoothstep } from "@/lib/easing";
-import { CAMERA_CLOSEUPS, CAMERA_FRAMING, CAMERA_KEYFRAMES, PROGRESS_DAMPING } from "@/lib/timeline";
+import { CAMERA_CLOSEUPS, CAMERA_FRAMING, CAMERA_KEYFRAMES, CUT_FOLLOW, PROGRESS_DAMPING } from "@/lib/timeline";
 import { atelierState, FRAME_PRIORITY } from "./useAtelierProgress";
 
 const PORTRAIT_BREAKPOINT = 760;
@@ -44,7 +44,7 @@ export const CameraRig = () => {
       target: new CatmullRomCurve3(CAMERA_KEYFRAMES.map((k) => toVector(k[2])), false, "centripetal"),
     };
   }, []);
-  const scratch = useMemo(() => ({ position: new Vector3(), target: new Vector3() }), []);
+  const scratch = useMemo(() => ({ position: new Vector3(), target: new Vector3(), follow: new Vector3(), offset: new Vector3() }), []);
 
   useEffect(() => {
     if (!(camera instanceof PerspectiveCamera)) return;
@@ -77,6 +77,16 @@ export const CameraRig = () => {
       ? lerp(CAMERA_FRAMING.portraitDistance, CAMERA_FRAMING.portraitCloseDistance, close)
       : lerp(CAMERA_FRAMING.desktopDistance, CAMERA_FRAMING.desktopCloseDistance, close);
     scratch.position.sub(scratch.target).multiplyScalar(distance).add(scratch.target);
+
+    // Lean in over the shears while they cut, so the snipping reads at real scale.
+    const { focus } = atelierState;
+    if (focus.weight > 0) {
+      const k = smoothstep(focus.weight);
+      const [ox, oy, oz] = CUT_FOLLOW.offset;
+      const scale = portrait ? 1.45 : 1;
+      scratch.target.lerp(scratch.follow.set(focus.x, focus.y, focus.z), k);
+      scratch.position.lerp(scratch.follow.add(scratch.offset.set(ox, oy * scale, oz * scale)), k);
+    }
 
     if (atelierState.ambient) {
       const time = atelierState.time;

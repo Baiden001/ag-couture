@@ -9,15 +9,6 @@ const makeCanvas = (width: number, height: number): [HTMLCanvasElement, CanvasRe
   return [canvas, context];
 };
 
-/** Deterministic pseudo-random so textures look the same on every load. */
-const seeded = (seed: number) => {
-  let s = seed;
-  return () => {
-    s = (s * 16807) % 2147483647;
-    return (s - 1) / 2147483646;
-  };
-};
-
 const colorTexture = (canvas: HTMLCanvasElement, repeat?: readonly [number, number]): Texture => {
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
@@ -25,54 +16,6 @@ const colorTexture = (canvas: HTMLCanvasElement, repeat?: readonly [number, numb
   texture.anisotropy = 8;
   if (repeat) texture.repeat.set(repeat[0], repeat[1]);
   return texture;
-};
-
-/** Kraft paper with fibres and a faint cutting grid. */
-export const kraftTexture = (): Texture => {
-  const size = 512;
-  const [canvas, g] = makeCanvas(size, size);
-  const random = seeded(7);
-  g.fillStyle = "#d8c29c";
-  g.fillRect(0, 0, size, size);
-  for (let i = 0; i < 9000; i++) {
-    g.fillStyle = `rgba(${90 + random() * 60},${60 + random() * 40},30,${random() * 0.08})`;
-    g.fillRect(random() * size, random() * size, 1 + random() * 2, 1 + random() * 2);
-  }
-  for (let i = 0; i < 260; i++) {
-    g.strokeStyle = `rgba(110,75,35,${0.04 + random() * 0.06})`;
-    g.lineWidth = 0.6;
-    g.beginPath();
-    const x = random() * size;
-    const y = random() * size;
-    g.moveTo(x, y);
-    g.lineTo(x + (random() - 0.5) * 30, y + (random() - 0.5) * 8);
-    g.stroke();
-  }
-  const cell = size / 4;
-  for (let i = 0; i <= 4; i++) {
-    g.fillStyle = i % 4 === 0 ? "rgba(110,70,30,.22)" : "rgba(110,70,30,.11)";
-    g.fillRect(i * cell - 1, 0, i % 4 === 0 ? 2 : 1, size);
-    g.fillRect(0, i * cell - 1, size, i % 4 === 0 ? 2 : 1);
-  }
-  return colorTexture(canvas, [20, 20]);
-};
-
-export const linenTexture = (): Texture => {
-  const size = 256;
-  const [canvas, g] = makeCanvas(size, size);
-  const random = seeded(11);
-  g.fillStyle = "#ece3d1";
-  g.fillRect(0, 0, size, size);
-  for (let i = 0; i < size; i += 2) {
-    g.fillStyle = `rgba(120,100,70,${0.04 + random() * 0.05})`;
-    g.fillRect(i, 0, 1, size);
-    g.fillRect(0, i, size, 1);
-  }
-  for (let i = 0; i < 600; i++) {
-    g.fillStyle = `rgba(90,70,50,${random() * 0.12})`;
-    g.fillRect(random() * size, random() * size, 1 + random() * 2, 1);
-  }
-  return colorTexture(canvas, [6, 6]);
 };
 
 export const tapeTexture = (): Texture => {
@@ -99,41 +42,6 @@ export const labelTexture = (text: string, fontFamily: string): Texture => {
   g.fillText(text, 256, 64);
   const texture = colorTexture(canvas);
   texture.wrapS = texture.wrapT = ClampToEdgeWrapping;
-  return texture;
-};
-
-/**
- * Woven-cotton normal map: alternating over/under threads, built from a
- * height field and differentiated into tangent-space normals.
- */
-export const weaveNormalMap = (size: number, threads: number, depth: number): Texture => {
-  const [canvas, g] = makeCanvas(size, size);
-  const image = g.createImageData(size, size);
-  const random = seeded(3);
-  const jitter = Float32Array.from({ length: size * size }, () => random() * 0.08);
-  const height = (x: number, y: number): number => {
-    const u = (x / size) * threads;
-    const v = (y / size) * threads;
-    const over = (Math.floor(u * 2) + Math.floor(v * 2)) & 1;
-    const warp = Math.abs(Math.sin(Math.PI * u * 2));
-    const weft = Math.abs(Math.sin(Math.PI * v * 2));
-    return (over ? warp : weft) ** 0.6 + jitter[y * size + x]!;
-  };
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const dx = (height((x + 1) % size, y) - height((x - 1 + size) % size, y)) * depth;
-      const dy = (height(x, (y + 1) % size) - height(x, (y - 1 + size) % size)) * depth;
-      const length = Math.hypot(dx, dy, 1);
-      const i = (y * size + x) * 4;
-      image.data[i] = (-dx / length / 2 + 0.5) * 255;
-      image.data[i + 1] = (-dy / length / 2 + 0.5) * 255;
-      image.data[i + 2] = (1 / length / 2 + 0.5) * 255;
-      image.data[i + 3] = 255;
-    }
-  }
-  g.putImageData(image, 0, 0);
-  const texture = new CanvasTexture(canvas);
-  texture.wrapS = texture.wrapT = RepeatWrapping;
   return texture;
 };
 

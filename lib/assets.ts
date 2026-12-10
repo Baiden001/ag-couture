@@ -58,3 +58,41 @@ export const ATELIER_STILLS = [
   "/img/atelier/stage-4.jpg",
   "/img/atelier/stage-5.jpg",
 ] as const;
+
+/**
+ * Materials for the 3D atelier: photoscans from Poly Haven (CC0) and the Dara print. `size` is the
+ * real-world width of one tile in metres, so each texture repeats at its true scale.
+ */
+export const ATELIER_SCANS = {
+  studio: "/atelier/studio.hdr",
+  /** Seamless recreation of the Dara patchwork wax print (60 cm repeat) for the 3D cloth. */
+  print: { src: "/atelier/dara-print.jpg", size: 0.6 },
+  poplin: { normal: "/atelier/poplin-normal.jpg", roughness: "/atelier/poplin-rough.jpg", size: 0.29 },
+  oakFloor: {
+    color: "/atelier/oak-floor-color.jpg",
+    normal: "/atelier/oak-floor-normal.jpg",
+    roughness: "/atelier/oak-floor-rough.jpg",
+    size: 1.2,
+  },
+  oakTable: {
+    color: "/atelier/oak-table-color.jpg",
+    normal: "/atelier/oak-table-normal.jpg",
+    roughness: "/atelier/oak-table-rough.jpg",
+    size: 1,
+  },
+  /** Photoscanned and modelled props from Sketchfab, optimised by scripts/prepare-models.mjs. */
+  models: {
+    dressForm: "/atelier/models/dress-form.glb",
+    formStand: "/atelier/models/form-stand.glb",
+    shears: "/atelier/models/shears.glb",
+    sewingMachine: "/atelier/models/sewing-machine.glb",
+  },
+} as const;
+
+/** Credits for the 3D models above, shown in the footer as their licences require. */
+export const MODEL_CREDITS = [
+  { work: "Sewing mannequin (photoscan)", author: "Steren", licence: "CC BY 4.0", url: "https://sketchfab.com/3d-models/sewing-mannequin-207e304288ea459c8dace6870928a1ea" },
+  { work: "Sewing mannequin (stand base)", author: "SlagPerch 3D", licence: "CC BY 4.0", url: "https://sketchfab.com/3d-models/sewing-mannequin-8093eb3b15dd4d7b917823017825c56d" },
+  { work: "Tailor's Scissors", author: "shuvalov.di", licence: "Sketchfab Free Standard", url: "https://sketchfab.com/3d-models/tailors-scissors-2318ed5e22a2420a9ddaa914333f8fbf" },
+  { work: "Old Sewing Machine", author: "CharlesNG", licence: "Sketchfab Free Standard", url: "https://sketchfab.com/3d-models/old-sewing-machine-b4cc8c9b0e07495bb710c842b35ec600" },
+] as const;

@@ -6,7 +6,7 @@ import { Bloom, EffectComposer, N8AO, ToneMapping, Vignette } from "@react-three
 import { ToneMappingMode } from "postprocessing";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { NoToneMapping, SRGBColorSpace, type Group, type Object3D } from "three";
-import { buildCutPath, layoutPanels, type CutPath, type CuttingLayout } from "@/lib/garment-geometry";
+import { buildCutPath, layoutPanels, TABLE_TOP, type CutPath, type CuttingLayout } from "@/lib/garment-geometry";
 import { Buttons } from "./Buttons";
 import { CameraRig, ProgressDriver } from "./CameraRig";
 import { CuttingTable } from "./CuttingTable";
@@ -16,8 +16,8 @@ import { useFabricMaps } from "./fabric";
 import { Garment } from "./Garment";
 import { PatternPieces } from "./PatternPieces";
 import { Pins } from "./Pins";
+import { SewingMachine } from "./SewingMachine";
 import { Shears } from "./Shears";
-import { Stitches } from "./Stitches";
 import { StudioLighting } from "./StudioLighting";
 import { TapeMeasure } from "./TapeMeasure";
 import { setFrameRequester } from "./atelierStore";
@@ -71,16 +71,19 @@ const FabricScene = ({ layout, cutPath }: SceneProps) => {
   const formRef = useRef<Group>(null);
   return (
     <FormContext.Provider value={formRef}>
-      <FabricRoll layout={layout} maps={maps} />
-      <PatternPieces layout={layout} />
-      <Shears cutPath={cutPath} />
+      {/* The cloth, patterns and shears work on the table top; the dress form stands on the floor. */}
+      <group position-y={TABLE_TOP}>
+        <FabricRoll layout={layout} maps={maps} />
+        <PatternPieces layout={layout} />
+        <Shears cutPath={cutPath} />
+      </group>
       <DressForm>
         <TapeMeasure />
         <Pins />
-        <Stitches />
-        <Buttons />
+        <Buttons layout={layout} />
       </DressForm>
       <Garment layout={layout} maps={maps} cutPath={cutPath} />
+      <SewingMachine maps={maps} />
     </FormContext.Provider>
   );
 };
@@ -139,9 +142,9 @@ const AtelierCanvas = ({ onReady }: AtelierCanvasProps) => {
       <PerformanceMonitor onDecline={() => setDegraded(true)} flipflops={2} />
       <AdaptiveDpr pixelated={false} />
       <CameraRig />
-      <StudioLighting shadowMapSize={small ? 1024 : 2048} />
-      <CuttingTable />
       <Suspense fallback={null}>
+        <StudioLighting shadowMapSize={small ? 1024 : 2048} />
+        <CuttingTable layout={geometry.layout} />
         <FabricScene layout={geometry.layout} cutPath={geometry.cutPath} />
         <ShaderWarmup onWarm={handleWarm} />
       </Suspense>

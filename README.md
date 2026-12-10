@@ -83,7 +83,28 @@ lib/                 timeline, garment geometry, products, assets, contact, scro
 - **One timeline.** Every moment in the atelier (unrolling, cutting, draping, sewing, the night turn, the pleated photo) is a range of scroll progress in `ATELIER_TIMELINE` in `lib/timeline.ts`. Adjust timing there.
 - **Garment geometry** (`lib/garment-geometry.ts`) is pure functions with tests in `lib/garment-geometry.test.ts`.
 - **Performance.** The 3D atelier isn't loaded until the visitor starts scrolling. Its code is fetched while the browser is idle, and its shaders are compiled before the first frame. It renders only while something is moving and pauses when off screen. The silk and the atelier never animate at the same time.
-- **Fallbacks.** Visitors who ask for reduced motion, or whose browser has no hardware-accelerated WebGL, get the still version: a CSS silk gradient and illustrated atelier stages. Nothing is hidden from them.
+- **Fallbacks.** Visitors who ask for reduced motion, or whose browser has no hardware-accelerated WebGL, get the still version: a CSS silk gradient and a rendered still of each atelier stage. Nothing is hidden from them.
+
+### The real-world pieces in the atelier
+
+The studio is built from scans, so nothing in it is a toy:
+
+- **Props** (`public/atelier/models/`): a photoscanned adjustable dress form on an oak base and steel pole, scanned tailor's shears (their own open/close animation is scrubbed in time with the cutting), and an antique treadle sewing machine whose needle bar, hand wheel and drive wheel move with every stitch. They come from Sketchfab; `MODEL_CREDITS` in `lib/assets.ts` lists the authors and licences, and the footer shows them as the CC BY licences require.
+- **Room and materials** (`ATELIER_SCANS`): a Poly Haven studio HDRI, oak floor and table, and a scanned cotton poplin weave (all CC0). The Dara print is generated: `scripts/print/make-print.py` draws the patchwork and `scripts/print/waxify.py` adds the hand-cut wobble, wax crackle and uneven dye of a real wax print.
+- **The dress is simulated cloth.** `scripts/bake-cloth.ts` runs the nine panels through a cloth solver (`lib/cloth-sim.ts`): they're carried from the table, draped on the form, pinned and sewn closed. The result is baked into `public/atelier/cloth.bin` (about 0.7 MB) and played back by scroll (`components/atelier/clothBake.ts`, `Garment.tsx`).
+- **The body is the scan.** `lib/form-profile.json` is the scanned form's measured surface. The pattern (`lib/garment-geometry.ts`), the pins, the tape measure and the cloth collisions all follow it.
+
+To change a model, edit `scripts/prepare-models.mjs` and rebuild:
+
+```bash
+SKETCHFAB_TOKEN=your-token node scripts/prepare-models.mjs
+```
+
+```bash
+node --experimental-strip-types scripts/bake-cloth.ts
+```
+
+The first downloads, optimises (meshopt, WebP) and measures the models. The second re-bakes the cloth, which you need whenever the form, the pattern or the timeline's drape and sew ranges change. Then regenerate the stills in `public/img/atelier/`.
 
 ### Debugging the 3D scene
 

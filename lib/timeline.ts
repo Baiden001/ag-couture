@@ -21,9 +21,13 @@ export const ATELIER_TIMELINE = {
   drape: { start: 0.47, duration: 0.085, stagger: 0.007 },
   pinsIn: { start: 0.575, duration: 0.012, stagger: 0.0016 },
 
-  sew: [0.6, 0.71],
-  pinsOut: { start: 0.655, duration: 0.013, stagger: 0.0009 },
-  buttons: { start: 0.69, duration: 0.012, stagger: 0.0032 },
+  /** The seams close on the form (baked cloth) while the camera is at the machine. */
+  sew: [0.6, 0.65],
+  /** The treadle machine runs a seam through: two layers feed under the needle. */
+  machine: [0.596, 0.654],
+  pinsOut: { start: 0.66, duration: 0.012, stagger: 0.0009 },
+  /** Each button is sewn on by hand: needle and thread through its holes. */
+  buttons: { start: 0.676, duration: 0.012, stagger: 0.0024 },
 
   night: [0.7, 0.76],
   turn: [0.735, 0.9],
@@ -40,15 +44,21 @@ export const ATELIER_TIMELINE = {
 export type CameraKeyframe = readonly [number, readonly [number, number, number], readonly [number, number, number]];
 
 export const CAMERA_KEYFRAMES: readonly CameraKeyframe[] = [
-  [0, [-7.2, 11, 7.4], [-7.2, 0, -1.6]],
-  [0.1, [-3.4, 4.8, 7.2], [-7.2, 0, 0.8]],
-  [0.2, [-7.2, 11, 5], [-7.2, 0, 0]],
-  [0.3, [-5.6, 7.4, 5.2], [-7.2, 0, 0.2]],
-  [0.38, [-2.6, 5.6, 11], [-2.2, 2.8, 0]],
+  // The first four frame the cutting table, whose top is TABLE_TOP (≈3.4) above the floor.
+  [0, [-7.2, 14.4, 7.4], [-7.2, 3.4, -1.6]],
+  [0.1, [-3.4, 8.2, 7.2], [-7.2, 3.4, 0.8]],
+  [0.2, [-7.2, 14.4, 5], [-7.2, 3.4, 0]],
+  [0.3, [-5.6, 10.8, 5.2], [-7.2, 3.4, 0.2]],
+  [0.38, [-2.6, 6.8, 11], [-2.4, 3.6, 0]],
   [0.44, [0.6, 5, 6.4], [0, 4.6, 0]],
   [0.53, [3.6, 4.6, 9.4], [0, 3.4, 0]],
-  [0.62, [2.8, 4.4, 4], [0.5, 4.1, 0]],
-  [0.68, [0.5, 4.8, 3.6], [0, 4.5, 0.4]],
+  // The treadle machine: close on the needle as the seam feeds through.
+  [0.598, [4.19, 4.31, -2.04], [4.69, 3.56, -3.24]],
+  [0.648, [4.43, 3.96, -2.64], [4.69, 3.56, -3.3]],
+  // Swing wide of the sleeve on the way back to the form.
+  [0.668, [2.8, 5, 4.6], [0.2, 4.7, 0.4]],
+  // Back at the form: buttons sewn on by hand down the placket.
+  [0.686, [0.6, 5.1, 3.2], [0, 4.7, 0.5]],
   [0.74, [0, 3.7, 11], [0, 3.3, 0]],
   [0.9, [1.2, 3.9, 10.8], [0, 3.3, 0]],
   [1, [1.2, 3.9, 10.8], [0, 3.3, 0]],
@@ -57,7 +67,7 @@ export const CAMERA_KEYFRAMES: readonly CameraKeyframe[] = [
 /** Close-up windows, where the portrait multiplier relaxes from 1.85 toward 1.55 (spec suggests ≈1.4; 1.55 keeps the subject clear of the step text on phones). */
 export const CAMERA_CLOSEUPS: readonly Range[] = [
   [0.4, 0.5],
-  [0.56, 0.72],
+  [0.57, 0.72],
 ];
 
 export const CAMERA_FRAMING = {
@@ -71,6 +81,13 @@ export const CAMERA_FRAMING = {
   desktopOffsetX: 0.2,
   portraitOffsetY: 0.2,
 } as const;
+
+/** While the shears cut, the camera leaves the spline and follows them from this offset. */
+export const CUT_FOLLOW = {
+  offset: [1.6, 3.4, 3.2] as const,
+  easeIn: [0.238, 0.258] as const,
+  easeOut: [0.342, 0.362] as const,
+};
 
 export const PROGRESS_DAMPING = 4.2;
 

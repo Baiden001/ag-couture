@@ -1,17 +1,21 @@
 "use client";
 
-import { Environment, Lightformer } from "@react-three/drei";
+import { Environment } from "@react-three/drei";
 import { useThree } from "@react-three/fiber";
-import { useEffect, useMemo, useRef } from "react";
-import { Color, Fog, type DirectionalLight, type HemisphereLight, type SpotLight } from "three";
+import { useEffect, useRef } from "react";
+import { Euler, type DirectionalLight, type HemisphereLight, type SpotLight } from "three";
+import { ATELIER_SCANS } from "@/lib/assets";
 import { segment } from "@/lib/easing";
 import { ATELIER_TIMELINE } from "@/lib/timeline";
 import { useAtelierFrame } from "./useAtelierProgress";
 
-const DAY_BACKGROUND = new Color("#c9b088");
-const NIGHT_BACKGROUND = new Color("#2a070d");
+/** Turns the photographed room so its windows sit behind the key light (front right, high). */
+const STUDIO_ROTATION = new Euler(0, 2.2, 0);
 
-/** Soft studio: a PMREM of a softbox scene, a key light, then gallery lighting for the finale. */
+/**
+ * A real room: a photographed studio (HDRI) lights the scene and stands, softly out of focus,
+ * behind the table. For the finale the room falls dark and gallery lights take over.
+ */
 export const StudioLighting = ({ shadowMapSize }: { readonly shadowMapSize: number }) => {
   const scene = useThree((state) => state.scene);
   const hemi = useRef<HemisphereLight>(null);
@@ -19,18 +23,6 @@ export const StudioLighting = ({ shadowMapSize }: { readonly shadowMapSize: numb
   const rimGold = useRef<DirectionalLight>(null);
   const rimWarm = useRef<DirectionalLight>(null);
   const spot = useRef<SpotLight>(null);
-  const background = useMemo(() => DAY_BACKGROUND.clone(), []);
-  const fog = useMemo(() => new Fog(DAY_BACKGROUND.clone(), 22, 60), []);
-
-  useEffect(() => {
-    scene.background = background;
-    scene.fog = fog;
-    return () => {
-      scene.background = null;
-      scene.fog = null;
-    };
-  }, [scene, background, fog]);
-
   useEffect(() => {
     const light = key.current;
     if (!light) return;
@@ -45,11 +37,11 @@ export const StudioLighting = ({ shadowMapSize }: { readonly shadowMapSize: numb
 
   useAtelierFrame((p) => {
     const night = segment(p, ...ATELIER_TIMELINE.night);
-    background.copy(DAY_BACKGROUND).lerp(NIGHT_BACKGROUND, night);
-    fog.color.copy(background);
-    scene.environmentIntensity = 1 - night * 0.55;
-    if (hemi.current) hemi.current.intensity = 0.55 - night * 0.3;
-    if (key.current) key.current.intensity = 2.2 - night * 1.1;
+    // The HDRI is a bright daylight room; these levels keep the oak and the cream mannequin from clipping.
+    scene.backgroundIntensity = 0.62 - night * 0.6;
+    scene.environmentIntensity = 0.55 - night * 0.3;
+    if (hemi.current) hemi.current.intensity = 0.15 - night * 0.1;
+    if (key.current) key.current.intensity = 1.5 - night * 0.8;
     if (rimGold.current) rimGold.current.intensity = night * 3.2;
     if (rimWarm.current) rimWarm.current.intensity = night * 1.6;
     if (spot.current) spot.current.intensity = night * 90;
@@ -57,18 +49,18 @@ export const StudioLighting = ({ shadowMapSize }: { readonly shadowMapSize: numb
 
   return (
     <>
-      <Environment resolution={256} frames={1}>
-        <color attach="background" args={["#6b5544"]} />
-        <Lightformer form="rect" intensity={3.2} color="#fff6ea" position={[0, 14, 6]} scale={[10, 6, 1]} target={[0, 2, 0]} />
-        <Lightformer form="rect" intensity={1.6} color="#ffe9d2" position={[-12, 6, 4]} scale={[4, 8, 1]} target={[0, 2, 0]} />
-        <Lightformer form="rect" intensity={1.1} color="#ffe1c2" position={[12, 7, -4]} scale={[4, 8, 1]} target={[0, 2, 0]} />
-        <Lightformer form="ring" intensity={0.6} color="#e8c98a" position={[0, 4, -12]} scale={6} target={[0, 2, 0]} />
-      </Environment>
-      <hemisphereLight ref={hemi} args={["#fff3e0", "#4a2414", 0.55]} />
+      <Environment
+        files={ATELIER_SCANS.studio}
+        background
+        backgroundBlurriness={0.32}
+        backgroundRotation={STUDIO_ROTATION}
+        environmentRotation={STUDIO_ROTATION}
+      />
+      <hemisphereLight ref={hemi} args={["#fff3e0", "#4a2414", 0.15]} />
       <directionalLight
         ref={key}
         position={[3, 12, 8]}
-        intensity={2.2}
+        intensity={1.5}
         color="#fff0dc"
         castShadow
         shadow-mapSize={[shadowMapSize, shadowMapSize]}

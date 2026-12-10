@@ -3,31 +3,41 @@
  * profiles, the panel builder (flat pattern shape + wrapped shape) and the
  * cutting layout. No rendering here, so it can be tested in Node.
  *
- * Units: one unit ≈ 30 cm. The form stands on the floor at the origin; the
+ * Units: one unit ≈ 27 cm (UNITS_PER_METRE). The form stands on the floor at the origin; the
  * waist is at y = 4.35. The cutting table sits to the left (x ≈ −7.2).
  */
 import { BufferAttribute, BufferGeometry, Vector3 } from "three";
 import { clamp, lerp, segment } from "./easing.ts";
+import formProfile from "./form-profile.json" with { type: "json" };
 
 const PI = Math.PI;
 
-/** Torso cross-sections: [y, half-width, half-depth, forward bust offset]. */
-const TORSO: readonly (readonly [number, number, number, number])[] = [
-  [2.95, 0.56, 0.45, 0],
-  [3.1, 0.66, 0.53, 0],
-  [3.4, 0.72, 0.57, 0],
-  [3.8, 0.64, 0.5, 0],
-  [4.2, 0.53, 0.41, 0.01],
-  [4.35, 0.51, 0.4, 0.01],
-  [4.65, 0.57, 0.46, 0.03],
-  [4.95, 0.66, 0.53, 0.06],
-  [5.15, 0.66, 0.47, 0.04],
-  [5.34, 0.72, 0.36, 0],
-  [5.46, 0.7, 0.29, 0],
-  [5.54, 0.45, 0.23, 0],
-  [5.6, 0.22, 0.19, 0],
-  [5.95, 0.2, 0.17, 0],
-];
+/**
+ * The dress form's body, measured from the photoscanned mannequin (see scripts/prepare-models.mjs):
+ * the distance from the stand's axis to the surface, r(φ, y), in rows from the hip line to the
+ * top of the neck. φ follows atan2(z, x), so φ = π/2 is centre front.
+ */
+const FORM: { readonly y0: number; readonly dy: number; readonly rows: number; readonly phiSteps: number; readonly radius: readonly number[] } =
+  formProfile;
+
+/** Bilinear lookup in the measured body table; y is clamped to the scanned range. */
+export const formRadius = (phi: number, y: number): number => {
+  const fy = clamp((y - FORM.y0) / FORM.dy, 0, FORM.rows - 1.0001);
+  const turns = phi / (2 * PI) + 0.5;
+  const fp = (turns - Math.floor(turns)) * FORM.phiSteps;
+  const row = Math.floor(fy);
+  const col = Math.floor(fp);
+  const ty = fy - row;
+  const tp = fp - col;
+  const at = (j: number, i: number): number => FORM.radius[j * FORM.phiSteps + (i % FORM.phiSteps)] ?? 0;
+  const lower = lerp(at(row, col), at(row, col + 1), tp);
+  const upper = lerp(at(row + 1, col), at(row + 1, col + 1), tp);
+  return lerp(lower, upper, ty);
+};
+
+/** Top of the scanned form (the neck plate); the stand's pole continues below FORM_BOTTOM. */
+export const FORM_BOTTOM = FORM.y0;
+export const FORM_TOP = FORM.y0 + (FORM.rows - 1) * FORM.dy;
 
 /** Column-skirt cross-sections, waist down: [y, half-width, half-depth]. */
 const SKIRT: readonly (readonly [number, number, number])[] = [
@@ -45,12 +55,6 @@ export const BUST_Y = 4.95;
 export const HEM_Y = 0.55;
 export const NECK_Y = 5.6;
 export const SHOULDER_Y = 5.34;
-
-/** Rows of the torso mesh, bottom to top. */
-export const TORSO_ROWS: readonly number[] = [
-  2.94, 2.95, 3.0, 3.1, 3.25, 3.4, 3.6, 3.8, 4.0, 4.2, 4.35, 4.5, 4.65, 4.8, 4.95, 5.05, 5.15, 5.25, 5.34, 5.4, 5.46,
-  5.5, 5.54, 5.57, 5.6, 5.7, 5.85, 5.95,
-];
 
 /** Linear interpolation in a profile table keyed by y (ascending or descending). */
 export const sampleProfile = (table: readonly (readonly number[])[], y: number): number[] => {
@@ -74,20 +78,10 @@ export const sampleProfile = (table: readonly (readonly number[])[], y: number):
   return edge.slice(1);
 };
 
-const signedPow = (v: number, e: number): number => Math.sign(v) * Math.abs(v) ** e;
-
-/**
- * A point on the torso surface. Cross-sections are superellipses: rounder at the
- * waist, squarer across the shoulders (exponent 2.7 between y 5.25 and 5.56).
- */
+/** A point on the scanned body surface (θ = π/2 is centre front), pushed out by offset. */
 export const torsoPoint = (theta: number, y: number, offset = 0): Vector3 => {
-  const [halfWidth = 0, halfDepth = 0, bust = 0] = sampleProfile(TORSO, y);
-  const n = y > 5.25 && y < 5.56 ? 2.7 : 2.15;
-  return new Vector3(
-    signedPow(Math.cos(theta), 2 / n) * (halfWidth + offset),
-    y,
-    signedPow(Math.sin(theta), 2 / n) * (halfDepth + offset) + bust * Math.max(0, Math.sin(theta)),
-  );
+  const r = formRadius(theta, y) + offset;
+  return new Vector3(Math.cos(theta) * r, y, Math.sin(theta) * r);
 };
 
 /** A point on the column skirt, with soft folds that deepen toward the hem. */
@@ -132,9 +126,19 @@ export const sleevePoint = (side: 1 | -1, phi: number, t: number): Vector3 => {
   return axis.add(n1.multiplyScalar(Math.cos(phi) * r)).add(n2.multiplyScalar(Math.sin(phi) * r));
 };
 
+/** The neck, as the scan has it: centred a little behind the stand's axis. */
+const neckRing = (y: number) => {
+  const front = formRadius(PI / 2, y);
+  const back = formRadius(-PI / 2, y);
+  return { z: (front - back) / 2, depth: (front + back) / 2, width: (formRadius(0, y) + formRadius(PI, y)) / 2 };
+};
+
 export const collarPoint = (u: number, v: number): Vector3 => {
   const theta = u * PI * 2;
-  return new Vector3(Math.cos(theta) * (0.25 - v * 0.01), lerp(5.72, NECK_Y - 0.02, v), Math.sin(theta) * (0.22 - v * 0.01));
+  const y = lerp(5.72, NECK_Y - 0.02, v);
+  const neck = neckRing(y);
+  const gap = 0.05 - v * 0.01;
+  return new Vector3(Math.cos(theta) * (neck.width + gap), y, neck.z + Math.sin(theta) * (neck.depth + gap));
 };
 
 // ---------------------------------------------------------------------------
@@ -344,9 +348,13 @@ export const flatBounds = (flat: Float32Array): Bounds => {
 // Cutting layout
 // ---------------------------------------------------------------------------
 
+/** World units in one metre: the dress form (≈1.65 m) is ≈6 units tall. */
+export const UNITS_PER_METRE = 3.7;
 export const TABLE_X = -7.2;
-/** World units per repeat of the fabric print. */
-export const PRINT_TILE = 1 / 0.9;
+/** Height of the cutting-table top (≈0.92 m, a standard cutting table). The form stands on the floor at y = 0. */
+export const TABLE_TOP = 0.92 * UNITS_PER_METRE;
+/** Repeats of the fabric print per world unit (the Dara print repeats every 60 cm). */
+export const PRINT_TILE = 1 / (0.6 * UNITS_PER_METRE);
 
 export type PlacedPanel = {
   readonly definition: PanelDefinition;
@@ -471,19 +479,8 @@ export const sampleCutPath = (path: CutPath, d: number, out: Vector3): number =>
 };
 
 // ---------------------------------------------------------------------------
-// Seams, pins, buttons
+// Pins, buttons
 // ---------------------------------------------------------------------------
-
-/** Seams in sewing order: right side, left side, waist, centre-front placket. */
-export const SEAMS: readonly ((t: number) => Vector3)[] = [
-  (t) => garmentPoint(0, lerp(SHOULDER_Y, 0.6, t), 0.045),
-  (t) => garmentPoint(PI, lerp(SHOULDER_Y, 0.6, t), 0.045),
-  (t) => garmentPoint(t * PI * 2, WAIST_Y, 0.05),
-  (t) => garmentPoint(PI / 2, lerp(NECK_Y, 0.6, t), 0.05),
-];
-
-export const sampleSeam = (seam: (t: number) => Vector3, segments = 120): Vector3[] =>
-  Array.from({ length: segments + 1 }, (_, i) => seam(i / segments));
 
 export const BUTTON_HEIGHTS: readonly number[] = [5.48, 5.14, 4.8, 4.46, 4.1, 3.62, 3.14, 2.66, 2.18, 1.7, 1.22];
 
