@@ -1,0 +1,92 @@
+# AG Couture — Esteem Personified
+
+The website for AG Couture, the Ghanaian African-print fashion brand ([@ag.couture_estp](https://www.instagram.com/ag.couture_estp)).
+
+It opens on a silk curtain with the AG logo drawing itself. Scroll and the curtain parts while the logo flies into the navigation. Below that is a pinned 3D atelier that follows one Dara dress from a bolt of fabric to the finished garment, then the colourways, the collections, the shop, the lookbook and the mailing list.
+
+Built with Next.js (App Router), TypeScript, Tailwind, three.js / React Three Fiber, GSAP and Lenis.
+
+## Run it
+
+You need Node 20+ and pnpm.
+
+```bash
+pnpm install
+```
+
+```bash
+pnpm dev
+```
+
+Then open http://localhost:3000.
+
+Before shipping, run the checks:
+
+```bash
+pnpm typecheck && pnpm test && pnpm build
+```
+
+## Things the client still needs to fill in
+
+Nothing on the site invents prices, reviews or numbers. These are placeholders until the real details arrive:
+
+| What | Where | Today |
+|---|---|---|
+| WhatsApp number for orders | `lib/contact.ts` → `WHATSAPP_NUMBER` | `233000000000` (digits only, country code first, e.g. `233201234567`) |
+| Prices | `lib/products.ts` → `priceGhs` on each product | `null`, shown as "GH₵ —" |
+| Contact details in the footer | `components/sections/Footer.tsx` | placeholder text |
+| Mailing-list sign-up | `components/sections/Join.tsx` | validates the email but doesn't send it anywhere yet; connect a provider (Mailchimp, Brevo, …) through a Next.js route handler |
+
+`grep -rn "TODO(" app components lib` lists all of them.
+
+### Setting prices
+
+Products are built with a small helper that sets `priceGhs: null`. To price one, override it in the list:
+
+```ts
+{ ...product("dara-patchwork", "Dara Girlie Dress", "Patchwork", "Dara", "daraPatchwork"), priceGhs: 850 },
+```
+
+The shop formats it as `GH₵ 850`.
+
+## Swapping photos
+
+All photos live in `public/img/` and are listed once in `lib/assets.ts`. To use a new photo:
+
+1. Put the file in `public/img/` (JPG is fine; Next.js serves AVIF/WebP versions automatically).
+2. In `lib/assets.ts`, change the path, the **real pixel width and height**, and the alt text.
+
+Width and height matter: they reserve space so the page doesn't jump while images load. Alt text should describe the garment for someone who can't see it.
+
+- `PHOTOS` holds the product, collection and lookbook photos. `daraPatchwork` is also the photo that opens in pleats at the end of the atelier.
+- `FABRICS` holds the print swatches. `fab-patch.jpg` is also the print on the 3D fabric.
+- `ATELIER_STILLS` (`public/img/atelier/stage-1…5.jpg`) are renders of the 3D scene, shown to visitors who prefer reduced motion or whose device can't run it. Replace them if the 3D scene changes.
+
+## Deploying to Vercel
+
+1. Push this repository to GitHub.
+2. In Vercel, **Add New → Project**, import the repository. It's detected as Next.js; keep the default build settings.
+3. Under **Environment Variables**, set `NEXT_PUBLIC_SITE_URL` to the final address (e.g. `https://agcouture.com`). It's used for the social-sharing preview links. Without it, the Vercel preview URL is used.
+4. Deploy. Add the custom domain under **Settings → Domains**.
+
+## How it's put together
+
+```
+app/                 layout, fonts, global styles, the page
+components/intro/    silk curtain (WebGL shader), logo reveal
+components/atelier/  the 3D atelier scene and its static fallback
+components/sections/ nav, colourways, manifesto, collections, shop, lookbook, join, footer
+components/brand/    logo and brand tokens
+lib/                 timeline, garment geometry, products, assets, contact, scroll helpers
+```
+
+- **One timeline.** Every moment in the atelier (unrolling, cutting, draping, sewing, the night turn, the pleated photo) is a range of scroll progress in `ATELIER_TIMELINE` in `lib/timeline.ts`. Adjust timing there.
+- **Garment geometry** (`lib/garment-geometry.ts`) is pure functions with tests in `lib/garment-geometry.test.ts`.
+- **Performance.** The 3D atelier isn't loaded until the visitor starts scrolling. Its code is fetched while the browser is idle, and its shaders are compiled before the first frame. It renders only while something is moving and pauses when off screen. The silk and the atelier never animate at the same time.
+- **Fallbacks.** Visitors who ask for reduced motion, or whose browser has no hardware-accelerated WebGL, get the still version: a CSS silk gradient and illustrated atelier stages. Nothing is hidden from them.
+
+### Debugging the 3D scene
+
+Add `?debug` to the URL to expose `window.__agc`. `__agc.lock(0.45)` freezes the atelier at that point of the story; `__agc.lock(null)` releases it.
+
+Headless browsers without a GPU fall back to the still version. Add `?softgl` to force the 3D scene on a software renderer when taking automated screenshots (e.g. `/?debug&softgl`).
