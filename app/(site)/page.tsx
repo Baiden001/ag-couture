@@ -1,5 +1,4 @@
-import { AtelierSection } from "@/components/atelier/AtelierSection";
-import { SilkCurtain } from "@/components/intro/SilkCurtain";
+import { EditorialHero } from "@/components/hero/EditorialHero";
 import { Collections } from "@/components/sections/Collections";
 import { Colourways } from "@/components/sections/Colourways";
 import { Footer } from "@/components/sections/Footer";
@@ -18,11 +17,9 @@ const HomePage = () => (
       Skip to content
     </a>
     <Nav />
-    <SilkCurtain />
     <main id="main">
       <span id="top" />
-      <h1 className="sr-only">AG Couture — African print couture made in Ghana. Esteem personified.</h1>
-      <AtelierSection />
+      <EditorialHero />
       <Colourways />
       <Marquee />
       <Manifesto />

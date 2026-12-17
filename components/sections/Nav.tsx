@@ -41,8 +41,8 @@ export const Nav = () => {
       <div ref={bar} aria-hidden className="fixed top-0 left-0 z-[60] h-[3px] w-full origin-left scale-x-0 bg-gold" />
       <header
         id={NAV_ID}
-        data-tone="dark-on-light"
-        className="group/nav fixed inset-x-0 top-0 z-50 flex items-center justify-between gap-4 px-[max(4vw,16px)] py-3 text-ink transition-[background-color,color,box-shadow,backdrop-filter] duration-300 data-[tone=light-on-dark]:text-[#f3e3c3] data-[tone=solid]:bg-[rgba(251,246,239,.92)] data-[tone=solid]:shadow-[0_1px_0_#e6d9c8] data-[tone=solid]:backdrop-blur-md"
+        data-tone="light-on-dark"
+        className="group/nav fixed inset-x-0 top-0 z-50 flex items-center justify-between gap-4 px-[max(4vw,16px)] py-3 text-ink transition-[background-color,color,box-shadow,backdrop-filter] duration-300 data-[tone=light-on-dark]:bg-[#241117]/95 data-[tone=light-on-dark]:text-[#f3e3c3] data-[tone=light-on-dark]:border-b data-[tone=light-on-dark]:border-[#f6efe4]/10 data-[tone=light-on-dark]:backdrop-blur-sm data-[tone=solid]:bg-[rgba(251,246,239,.92)] data-[tone=solid]:shadow-[0_1px_0_#e6d9c8] data-[tone=solid]:backdrop-blur-md"
       >
         <a href="#top" aria-label="AG Couture — back to top" className="flex items-center gap-2.5">
           <span id="nav-logo" className="block h-[50px] w-[55px] transition-opacity duration-200">

@@ -2,7 +2,7 @@
 
 The website for AG Couture, the Ghanaian African-print fashion brand ([@ag.couture_estp](https://www.instagram.com/ag.couture_estp)).
 
-It opens on a silk curtain with the AG logo drawing itself. Scroll and the curtain parts while the logo flies into the navigation. Below that is a pinned 3D atelier that follows one Dara dress from a bolt of fabric to the finished garment, then the colourways, the collections, the shop, the lookbook and the mailing list.
+It opens on a scroll-directed fashion editorial composed of the brand’s original campaign photographs. A physically shaded, textured 3D textile sweeps over the cuts between the Dara Patchwork, Dara Ember and Oyoe Monochrome looks. The colourways, collections, shop, lookbook and mailing list follow. The previous silk-curtain and 3D atelier components are preserved but no longer mounted.
 
 Built with Next.js (App Router), TypeScript, Tailwind, three.js / React Three Fiber, GSAP and Lenis.
 
@@ -58,7 +58,7 @@ All photos live in `public/img/` and are listed once in `lib/assets.ts`. To use 
 
 Width and height matter: they reserve space so the page doesn't jump while images load. Alt text should describe the garment for someone who can't see it.
 
-- `PHOTOS` holds the product, collection and lookbook photos. `daraPatchwork` is also the photo that opens in pleats at the end of the atelier.
+- `PHOTOS` holds the product, collection and lookbook photos. The editorial shot list in `components/hero/EditorialHero.tsx` uses `daraPatchwork`, `daraDuo` and `oyoeBubu` directly.
 - `FABRICS` holds the print swatches. `fab-patch.jpg` is also the print on the 3D fabric.
 - `ATELIER_STILLS` (`public/img/atelier/stage-1…5.jpg`) are renders of the 3D scene, shown to visitors who prefer reduced motion or whose device can't run it. Replace them if the 3D scene changes.
 
@@ -73,12 +73,18 @@ Width and height matter: they reserve space so the page doesn't jump while image
 
 ```
 app/                 layout, fonts, global styles, the page
-components/intro/    silk curtain (WebGL shader), logo reveal
-components/atelier/  the 3D atelier scene and its static fallback
+components/hero/     campaign photography and 3D fabric renderer
+components/intro/    legacy silk curtain (WebGL shader), logo reveal
+components/atelier/  legacy 3D atelier scene and its static fallback
 components/sections/ nav, colourways, manifesto, collections, shop, lookbook, join, footer
 components/brand/    logo and brand tokens
 lib/                 timeline, garment geometry, products, assets, contact, scroll helpers
 ```
+
+- **Editorial hero.** Adjust the scroll cuts and cloth pose in `lib/editorial-fabric.ts`. The cloth texture is sampled from actual photographed patchwork, with an inferred tiled arrangement. `scripts/print/rebuild-hero-print.py` rebuilds the texture; `scripts/render-hero-fabric.py` renders the transparent fallback (Blender required). WebGL loads independently of the photographs and pauses offscreen. Non-WebGL devices use the cloth render; reduced-motion visitors get instant manual photo selection. No generated models or live-action video are used.
+- **Local fonts.** The original Cormorant Garamond, Montserrat and Caveat are hosted locally as Latin variable WOFF2 fonts; their SIL OFL licenses are included in `app/font-assets/`.
+
+### Legacy atelier (not mounted on the homepage)
 
 - **One timeline.** Every moment in the atelier (unrolling, cutting, draping, sewing, the night turn, the pleated photo) is a range of scroll progress in `ATELIER_TIMELINE` in `lib/timeline.ts`. Adjust timing there.
 - **Garment geometry** (`lib/garment-geometry.ts`) is pure functions with tests in `lib/garment-geometry.test.ts`.
