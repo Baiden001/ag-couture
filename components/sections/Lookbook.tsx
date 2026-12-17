@@ -1,63 +1,104 @@
 "use client";
 
-import { useGSAP } from "@gsap/react";
-import gsap from "gsap";
 import Image from "next/image";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { PHOTOS, type PhotoKey } from "@/lib/assets";
 import { INSTAGRAM_URL } from "@/lib/contact";
-import { registerGsap } from "@/lib/scroll";
-import { useReducedMotion } from "@/lib/useReducedMotion";
+import { swipeLook, wrapLook } from "@/lib/lookbook-navigation";
 
-/** Three columns, each moving at its own speed. */
-const COLUMNS: readonly { readonly speed: number; readonly photos: readonly PhotoKey[]; readonly className?: string }[] = [
-  { speed: -0.18, photos: ["outdoorMaxi", "twopieceSets", "pantsBlue", "heroPortrait"] },
-  { speed: 0.12, photos: ["kimono", "daraDuo", "bubuPurple", "slitSkirt"], className: "-mt-[30%]" },
-  { speed: -0.3, photos: ["tieredSkirt", "skirtBlue", "setPatch", "shirtdressGold"], className: "max-sm:hidden" },
+const LOOKS: readonly { photo: PhotoKey; title: string }[] = [
+  { photo: "daraGreen", title: "Dara / Garden" },
+  { photo: "outdoorMaxi", title: "Coral leaf maxi" },
+  { photo: "heroPortrait", title: "Esteem personified" },
+  { photo: "daraDuo", title: "Dara / Ember" },
+  { photo: "daraBlue", title: "Dara / Sunflower" },
+  { photo: "oyoeBubu", title: "Oyoe / Noir" },
+  { photo: "daraPatchwork", title: "Dara / Patchwork" },
+  { photo: "kimono", title: "The kimono" },
+  { photo: "bubuPurple", title: "Oyoe / Violet" },
+  { photo: "setPatch", title: "Oyoe / Patchwork" },
+  { photo: "pantsBlue", title: "Tando / Azure" },
+  { photo: "skirtBlue", title: "Azure wrap skirt" },
+  { photo: "tieredSkirt", title: "Tando / Palm" },
+  { photo: "slitSkirt", title: "Side-slit skirt" },
+  { photo: "shirtdressGold", title: "Dara / Gold" },
+  { photo: "twopieceSets", title: "Matching sets" },
 ];
 
+/** Real fashion editorials, with an accessible full-screen, manual lookbook. */
 export const Lookbook = () => {
-  const reduced = useReducedMotion();
-  const root = useRef<HTMLElement>(null);
-
-  useGSAP(
-    () => {
-      if (reduced) return;
-      registerGsap();
-      gsap.utils.toArray<HTMLElement>("[data-column]").forEach((column, i) => {
-        const speed = COLUMNS[i]?.speed ?? 0;
-        gsap.fromTo(
-          column,
-          { y: () => -0.5 * speed * 900 },
-          { y: () => 0.5 * speed * 900, ease: "none", scrollTrigger: { trigger: root.current, start: "top bottom", end: "bottom top", scrub: true, invalidateOnRefresh: true } },
-        );
-      });
-    },
-    { scope: root, dependencies: [reduced] },
-  );
+  const dialog = useRef<HTMLDialogElement>(null);
+  const touch = useRef<{ x: number; y: number } | null>(null);
+  const [index, setIndex] = useState(0);
+  const [isOpen, setIsOpen] = useState(false);
+  const active = LOOKS[index]!;
+  const photo = PHOTOS[active.photo];
+  const turn = (delta: number) => setIndex((i) => wrapLook(i + delta, LOOKS.length));
+  const open = (i: number) => {
+    setIndex(i);
+    setIsOpen(true);
+    if (dialog.current && !dialog.current.open) dialog.current.showModal();
+  };
 
   return (
-    <section ref={root} id="lookbook" aria-label="Lookbook" className="overflow-hidden bg-night px-4 py-[clamp(70px,9vw,120px)] text-[#f3e3c3] md:px-[5vw]">
-      <div className="mx-auto mb-10 flex max-w-[1240px] flex-wrap items-end justify-between gap-4">
-        <h2 className="text-[clamp(40px,5vw,64px)] text-paper">Lookbook</h2>
-        <a href={INSTAGRAM_URL} target="_blank" rel="noopener noreferrer" className="py-2 font-semibold underline-offset-4 hover:underline">
-          More on Instagram →
-        </a>
-      </div>
-      <div className="mx-auto grid h-[100svh] max-w-[1240px] grid-cols-2 gap-[18px] overflow-hidden sm:h-[min(150vh,1300px)] sm:grid-cols-3">
-        {COLUMNS.map((column, i) => (
-          <div key={i} data-column className={`flex flex-col gap-[18px] will-change-transform ${column.className ?? ""}`}>
-            {column.photos.map((key) => {
-              const photo = PHOTOS[key];
-              return (
-                <div key={key} className="relative aspect-[3/4] overflow-hidden bg-deep">
-                  <Image src={photo.src} alt={photo.alt} fill sizes="(max-width: 640px) 50vw, 33vw" className="object-cover" />
-                </div>
-              );
-            })}
+    <section id="lookbook" className="lookbook-editorial" aria-labelledby="lookbook-heading">
+      <div className="editorial-container">
+        <header className="lookbook-heading-row">
+          <div>
+            <p className="luxury-eyebrow">The AG Couture lookbook</p>
+            <h2 className="luxury-heading" id="lookbook-heading">An eye for <em>style.</em></h2>
           </div>
-        ))}
+          <button type="button" className="luxury-link" onClick={() => open(0)}>
+            Open the lookbook <span className="editorial-arrow" aria-hidden="true" />
+          </button>
+        </header>
+        <div className="lookbook-spread">
+          {LOOKS.slice(0, 3).map((look, i) => {
+            const p = PHOTOS[look.photo];
+            return (
+              <button type="button" className={`lookbook-preview lookbook-preview-${i + 1}`} key={look.photo} onClick={() => open(i)} aria-label={`Open lookbook: ${look.title}`}>
+                <span className="lookbook-preview-photo editorial-image-reveal">
+                  <Image src={p.src} alt={p.alt} fill sizes={i === 0 ? "(max-width: 767px) 90vw, 44vw" : "(max-width: 767px) 44vw, 22vw"} quality={90} />
+                </span>
+                <span className="lookbook-preview-label">{look.title}<span className="editorial-arrow" aria-hidden="true" /></span>
+              </button>
+            );
+          })}
+        </div>
+        <div className="lookbook-footer">
+          <a href={INSTAGRAM_URL} target="_blank" rel="noopener noreferrer" className="luxury-link">More on Instagram <span className="editorial-arrow" aria-hidden="true" /></a>
+        </div>
       </div>
+
+      <dialog ref={dialog} className="lookbook-dialog" aria-labelledby="lookbook-dialog-title" data-lenis-prevent onClose={() => setIsOpen(false)}
+        onKeyDown={(event) => {
+          if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+            event.preventDefault(); turn(event.key === "ArrowLeft" ? -1 : 1);
+          }
+        }}>
+        <div className="lookbook-dialog-layout">
+          <header className="lookbook-dialog-header">
+            <h2 id="lookbook-dialog-title">AG Couture <span> / Lookbook</span></h2>
+            <button type="button" className="lookbook-close" onClick={() => dialog.current?.close()} autoFocus aria-label="Close lookbook">Close <span className="lookbook-close-icon" aria-hidden="true" /></button>
+          </header>
+          <div className="lookbook-dialog-main"
+            onTouchStart={(event) => { const point = event.touches[0]; if (point) touch.current = { x: point.clientX, y: point.clientY }; }}
+            onTouchEnd={(event) => { const start = touch.current, point = event.changedTouches[0]; touch.current = null; if (!start || !point) return; const delta = swipeLook(point.clientX - start.x, point.clientY - start.y); if (delta) turn(delta); }}
+            onTouchCancel={() => { touch.current = null; }}>
+            <div className="lookbook-dialog-image" key={active.photo} style={{ "--look-max": `${Math.round(photo.width * 1.6)}px` } as React.CSSProperties}>
+              {isOpen && <Image src={photo.src} alt={photo.alt} fill sizes="(max-width: 767px) 100vw, 68vw" quality={90} loading="eager" />}
+            </div>
+          </div>
+          <footer className="lookbook-dialog-footer">
+            <button type="button" onClick={() => turn(-1)} aria-label="Previous look" className="lookbook-page-button"><span className="lookbook-direction lookbook-direction-previous" aria-hidden="true" /></button>
+            <div className="lookbook-dialog-caption" aria-live="polite">
+              <strong>{active.title}</strong>
+              <span>{index + 1} / {LOOKS.length}</span>
+            </div>
+            <button type="button" onClick={() => turn(1)} aria-label="Next look" className="lookbook-page-button"><span className="lookbook-direction" aria-hidden="true" /></button>
+          </footer>
+        </div>
+      </dialog>
     </section>
   );
 };
