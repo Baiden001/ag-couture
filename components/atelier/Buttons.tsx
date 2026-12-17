@@ -24,7 +24,7 @@ import { loadClothBake, type ClothBake } from "./clothBake";
 import { useAtelierFrame, useBuilt } from "./useAtelierProgress";
 
 /** A 15 mm four-hole shell button (world units are ≈27 cm). */
-const RADIUS = 0.028;
+const RADIUS = 0.033;
 const THICKNESS = 0.011;
 const HOLE = 0.0085;
 const HOLES: readonly (readonly [number, number])[] = [
@@ -64,7 +64,7 @@ const placeOnCloth = (bake: ClothBake, layout: CuttingLayout): Placement[] => {
     const normal = hit?.face?.normal.clone() ?? new Vector3(0, 0, 1);
     if (normal.z < 0) normal.negate();
     const position = hit ? hit.point.clone() : new Vector3(0, y, 0.6);
-    return { position: position.addScaledVector(normal, THICKNESS / 2 + 0.004), normal };
+    return { position: position.addScaledVector(normal, THICKNESS / 2 + 0.017), normal };
   });
   meshes.forEach((mesh) => {
     mesh.geometry.dispose();
@@ -97,11 +97,11 @@ export const Buttons = ({ layout }: { readonly layout: CuttingLayout }) => {
     () => {
       const group = new Group();
       const shell = new MeshPhysicalMaterial({
-        color: 0xf1ebe0,
-        roughness: 0.22,
+        color: 0xf4f3ee,
+        roughness: 0.26,
         clearcoat: 1,
         clearcoatRoughness: 0.08,
-        iridescence: 0.5,
+        iridescence: 0.28,
         iridescenceIOR: 1.5,
         sheen: 0.3,
       });

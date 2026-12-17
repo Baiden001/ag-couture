@@ -39,22 +39,36 @@ export const formRadius = (phi: number, y: number): number => {
 export const FORM_BOTTOM = FORM.y0;
 export const FORM_TOP = FORM.y0 + (FORM.rows - 1) * FORM.dy;
 
-/** Column-skirt cross-sections, waist down: [y, half-width, half-depth]. */
-const SKIRT: readonly (readonly [number, number, number])[] = [
-  [4.35, 0.55, 0.44],
-  [4.0, 0.62, 0.5],
-  [3.6, 0.75, 0.6],
-  [3.3, 0.78, 0.62],
-  [2.6, 0.8, 0.64],
-  [1.6, 0.83, 0.66],
-  [0.55, 0.88, 0.7],
+/**
+ * Dara's button-through, floor-length silhouette, traced proportionally from the
+ * patchwork campaign portrait. These are the finished cloth's half-widths and
+ * depths, not the bare form: room for the bust, a softly shaped waist, and a
+ * gently opening column skirt rather than a skin-tight tube.
+ */
+const DARA_PROFILE: readonly (readonly [number, number, number])[] = [
+  [5.65, 0.48, 0.43],
+  [5.53, 0.68, 0.48],
+  [5.42, 0.78, 0.52],
+  [5.25, 0.80, 0.57],
+  [5.04, 0.75, 0.64],
+  [4.85, 0.71, 0.64],
+  [4.60, 0.63, 0.57],
+  [4.35, 0.63, 0.54],
+  [4.13, 0.67, 0.58],
+  [3.86, 0.76, 0.68],
+  [3.55, 0.88, 0.74],
+  [3.25, 0.90, 0.75],
+  [2.60, 0.92, 0.74],
+  [1.75, 0.95, 0.73],
+  [0.85, 1.01, 0.77],
+  [0.43, 1.04, 0.80],
 ];
 
 export const WAIST_Y = 4.35;
 export const BUST_Y = 4.95;
-export const HEM_Y = 0.55;
-export const NECK_Y = 5.6;
-export const SHOULDER_Y = 5.34;
+export const HEM_Y = 0.43;
+export const NECK_Y = 5.65;
+export const SHOULDER_Y = 5.42;
 
 /** Linear interpolation in a profile table keyed by y (ascending or descending). */
 export const sampleProfile = (table: readonly (readonly number[])[], y: number): number[] => {
@@ -84,61 +98,110 @@ export const torsoPoint = (theta: number, y: number, offset = 0): Vector3 => {
   return new Vector3(Math.cos(theta) * r, y, Math.sin(theta) * r);
 };
 
-/** A point on the column skirt, with soft folds that deepen toward the hem. */
-export const skirtPoint = (theta: number, y: number, offset = 0): Vector3 => {
-  const [halfWidth = 0, halfDepth = 0] = sampleProfile(SKIRT, y);
-  const depth = segment(3.3 - y, 0, 2.6);
-  const fold = depth * 0.035 * Math.sin(theta * 7 + 1.3) + depth * 0.015 * Math.sin(theta * 13);
-  return new Vector3(Math.cos(theta) * (halfWidth + offset + fold), y, Math.sin(theta) * (halfDepth + offset + fold));
+/**
+ * Smooth interpolation of a profile without overshooting its neighbouring
+ * measurements. A softly fitted silhouette must not have hard horizontal bands.
+ */
+const smoothProfile = (profile: readonly (readonly [number, number, number])[], value: number): [number, number] => {
+  const y = clamp(value, profile[profile.length - 1]![0], profile[0]![0]);
+  let i = 0;
+  while (i < profile.length - 2 && y < profile[i + 1]![0]) i++;
+  const a = profile[i]!, b = profile[i + 1]!;
+  const before = profile[Math.max(0, i - 1)]!, after = profile[Math.min(profile.length - 1, i + 2)]!;
+  const t = clamp((y - a[0]) / (b[0] - a[0]));
+  const sample = (k: 1 | 2): number => {
+    const dt = b[0] - a[0];
+    const ma = (b[k] - before[k]) / (b[0] - before[0]) * dt;
+    const mb = (after[k] - a[k]) / (after[0] - a[0]) * dt;
+    const result = (2*t**3 - 3*t*t + 1)*a[k] + (t**3 - 2*t*t + t)*ma
+      + (-2*t**3 + 3*t*t)*b[k] + (t**3 - t*t)*mb;
+    return Math.max(Math.min(a[k], b[k]), Math.min(Math.max(a[k], b[k]), result));
+  };
+  return [sample(1), sample(2)];
 };
 
-/** The dress surface: bodice above the waist, skirt below. θ = π/2 is centre front. */
-export const garmentPoint = (theta: number, y: number, offset = 0.035): Vector3 =>
-  y >= WAIST_Y ? torsoPoint(theta, y, offset + 0.002) : skirtPoint(theta, y, offset - 0.029);
+/** Smooth maximum keeps the dress clear of the measured mannequin without faceted clipping. */
+const softMax = (a: number, b: number, k = 0.08): number => {
+  const h = Math.max(k - Math.abs(a - b), 0) / k;
+  return Math.max(a, b) + h * h * k * 0.25;
+};
 
-const SLEEVE_TOP = new Vector3(0.7, 5.36, -0.02);
-const SLEEVE_CUFF = new Vector3(0.93, 3.9, 0.07);
+/**
+ * The same continuous cloth surface runs through bodice, waist and skirt.
+ * Vertical folds vary in depth; the centre-front lies smooth for the placket.
+ * At the neck the dress follows the actual form instead of exposing its shoulder.
+ */
+export const garmentPoint = (theta: number, y: number, offset = 0.035): Vector3 => {
+  const [width, depth] = smoothProfile(DARA_PROFILE, y);
+  const c = Math.cos(theta), s = Math.sin(theta);
+  const ellipse = 1 / Math.hypot(c / width, s / depth);
+  const skirt = segment(WAIST_Y - y, 0, 3.4);
+  const front = Math.pow(Math.max(0, s), 14);
+  const fold = (1 - front) * (
+    skirt * (0.067 * Math.sin(theta * 7 + y * 0.58) + 0.026 * Math.sin(theta * 13 - y * 0.85))
+    + (1 - skirt) * 0.017 * Math.sin(theta * 5 + y * 3.2)
+  );
+  let r = ellipse + fold + offset;
+  if (y >= FORM_BOTTOM) {
+    // Symmetrical tailoring takes up slack around the asymmetrical scanned body.
+    const mirrored = formRadius(PI - theta, y);
+    const scanned = Math.max(formRadius(theta, y), mirrored);
+    r = softMax(r, scanned + Math.max(0.025, offset));
+  }
+  return new Vector3(c * r, y, s * r);
+};
 
-/** Balloon sleeve radius along its length (t: 0 shoulder → 1 cuff), with gathers. */
+/** Retained for callers that need a point on the skirt. */
+export const skirtPoint = (theta: number, y: number, offset = 0): Vector3 => garmentPoint(theta, y, offset);
+
+/** Sleeve contour: inset cap, round shoulder, full balloon, then a narrow gathered cuff. */
+const SLEEVE_PROFILE: readonly (readonly [number, number, number])[] = [
+  [1.00, 0.143, 0.125],
+  [0.96, 0.145, 0.127],
+  [0.91, 0.151, 0.132],
+  [0.87, 0.207, 0.182],
+  [0.79, 0.283, 0.239],
+  [0.66, 0.299, 0.248],
+  [0.50, 0.276, 0.234],
+  [0.32, 0.255, 0.220],
+  [0.16, 0.243, 0.207],
+  [0.07, 0.169, 0.147],
+  [0.00, 0.022, 0.022],
+];
+
 export const sleeveRadius = (t: number, phi: number): number => {
-  let r: number;
-  if (t < 0.2) r = lerp(0.19, 0.225, t / 0.2);
-  else if (t < 0.55) r = lerp(0.225, 0.255, (t - 0.2) / 0.35);
-  else if (t < 0.86) r = lerp(0.255, 0.135, (t - 0.55) / 0.31);
-  else if (t < 0.9) r = lerp(0.135, 0.115, (t - 0.86) / 0.04);
-  else r = 0.118;
-  if (t > 0.84) r += 0.012 * Math.sin(phi * 15);
-  else if (t > 0.25) r += 0.008 * Math.sin(phi * 9 + t * 6);
-  return r;
+  const [width, depth] = smoothProfile(SLEEVE_PROFILE, t);
+  const base = 1 / Math.hypot(Math.cos(phi) / width, Math.sin(phi) / depth);
+  // The gathered section is wider just above the cuff, not a rigid straight pipe.
+  const gathered = segment(t, 0.62, 0.88) * (1 - segment(t, 0.91, 0.98));
+  const folds = 0.016 * gathered * Math.sin(12 * phi + t * 4) + 0.010 * Math.sin(phi * 5 - t * 6) * Math.sin(PI * t);
+  return base + folds;
+};
+
+const sleeveAxis = (side: 1 | -1, t: number): Vector3 => {
+  const x = 0.64 + 0.60 * Math.sin(t * PI / 2) - 0.065 * t * t;
+  return new Vector3(side * x, lerp(5.48, 3.45, t), lerp(-0.035, 0.11, t));
 };
 
 export const sleevePoint = (side: 1 | -1, phi: number, t: number): Vector3 => {
-  const top = SLEEVE_TOP.clone();
-  const cuff = SLEEVE_CUFF.clone();
-  top.x *= side;
-  cuff.x *= side;
-  const axis = top.clone().lerp(cuff, t);
-  axis.x += side * 0.07 * Math.sin(PI * t);
-  const tangent = cuff.clone().sub(top).normalize();
+  const axis = sleeveAxis(side, t);
+  // The top is inset under the shoulder of the bodice, closing the attachment.
+  const tangent = sleeveAxis(side, Math.min(1, t + 0.001)).sub(sleeveAxis(side, Math.max(0, t - 0.001))).normalize();
   const n1 = tangent.clone().cross(new Vector3(0, 0, 1)).normalize();
   const n2 = n1.clone().cross(tangent).normalize();
   const r = sleeveRadius(t, phi);
   return axis.add(n1.multiplyScalar(Math.cos(phi) * r)).add(n2.multiplyScalar(Math.sin(phi) * r));
 };
 
-/** The neck, as the scan has it: centred a little behind the stand's axis. */
-const neckRing = (y: number) => {
-  const front = formRadius(PI / 2, y);
-  const back = formRadius(-PI / 2, y);
-  return { z: (front - back) / 2, depth: (front + back) / 2, width: (formRadius(0, y) + formRadius(PI, y)) / 2 };
-};
-
+/** Low stand collar: its lower edge shares the upper bodice ring, no bare gap. */
 export const collarPoint = (u: number, v: number): Vector3 => {
   const theta = u * PI * 2;
-  const y = lerp(5.72, NECK_Y - 0.02, v);
-  const neck = neckRing(y);
-  const gap = 0.05 - v * 0.01;
-  return new Vector3(Math.cos(theta) * (neck.width + gap), y, neck.z + Math.sin(theta) * (neck.depth + gap));
+  const y = lerp(NECK_Y + 0.115, NECK_Y, v);
+  const bottom = garmentPoint(theta, NECK_Y);
+  const shrink = lerp(0.68, 1, v);
+  const c = Math.cos(theta), s = Math.sin(theta);
+  const radius = Math.max(Math.hypot(bottom.x, bottom.z) * shrink, formRadius(theta, y) + 0.04);
+  return new Vector3(c * radius, y, s * radius);
 };
 
 // ---------------------------------------------------------------------------
@@ -171,67 +234,67 @@ export const PANEL_DEFINITIONS: readonly PanelDefinition[] = [
     id: "bodiceFrontRight",
     label: "front bodice",
     surface: (u, v) => garmentPoint(lerp(0, PI / 2, u), lerp(NECK_Y, WAIST_Y, v)),
-    columns: 18,
-    rows: 14,
+    columns: 24,
+    rows: 22,
     isSleeve: false,
   },
   {
     id: "bodiceFrontLeft",
     label: "front bodice",
     surface: (u, v) => garmentPoint(lerp(PI / 2, PI, u), lerp(NECK_Y, WAIST_Y, v)),
-    columns: 18,
-    rows: 14,
+    columns: 24,
+    rows: 22,
     isSleeve: false,
   },
   {
     id: "bodiceBack",
     label: "back bodice",
     surface: (u, v) => garmentPoint(lerp(PI, 2 * PI, u), lerp(NECK_Y, WAIST_Y, v)),
-    columns: 34,
-    rows: 14,
+    columns: 48,
+    rows: 22,
     isSleeve: false,
   },
   {
     id: "skirtFrontRight",
     label: "skirt front",
     surface: (u, v) => garmentPoint(lerp(0, PI / 2, u), lerp(WAIST_Y, HEM_Y, v)),
-    columns: 18,
-    rows: 36,
+    columns: 24,
+    rows: 44,
     isSleeve: false,
   },
   {
     id: "skirtFrontLeft",
     label: "skirt front",
     surface: (u, v) => garmentPoint(lerp(PI / 2, PI, u), lerp(WAIST_Y, HEM_Y, v)),
-    columns: 18,
-    rows: 36,
+    columns: 24,
+    rows: 44,
     isSleeve: false,
   },
   {
     id: "skirtBack",
     label: "skirt back",
     surface: (u, v) => garmentPoint(lerp(PI, 2 * PI, u), lerp(WAIST_Y, HEM_Y, v)),
-    columns: 34,
-    rows: 36,
+    columns: 48,
+    rows: 44,
     isSleeve: false,
   },
   {
     id: "sleeveRight",
     label: "sleeve",
     surface: (u, v) => sleevePoint(1, u * PI * 2, v),
-    columns: 24,
-    rows: 26,
+    columns: 36,
+    rows: 40,
     isSleeve: true,
   },
   {
     id: "sleeveLeft",
     label: "sleeve",
     surface: (u, v) => sleevePoint(-1, u * PI * 2 + PI, v),
-    columns: 24,
-    rows: 26,
+    columns: 36,
+    rows: 40,
     isSleeve: true,
   },
-  { id: "collar", label: "", surface: collarPoint, columns: 40, rows: 2, isSleeve: false },
+  { id: "collar", label: "", surface: collarPoint, columns: 96, rows: 5, isSleeve: false },
 ];
 
 export type PanelShape = {
@@ -482,7 +545,7 @@ export const sampleCutPath = (path: CutPath, d: number, out: Vector3): number =>
 // Pins, buttons
 // ---------------------------------------------------------------------------
 
-export const BUTTON_HEIGHTS: readonly number[] = [5.48, 5.14, 4.8, 4.46, 4.1, 3.62, 3.14, 2.66, 2.18, 1.7, 1.22];
+export const BUTTON_HEIGHTS: readonly number[] = [5.66, 5.30, 4.92, 4.52, 4.12, 3.72, 3.32, 2.92, 2.52, 2.12, 1.72, 1.32, 0.92, 0.58];
 
 export type PinPlacement = { readonly position: Vector3; readonly side: 0 | 1; readonly theta: number };
 

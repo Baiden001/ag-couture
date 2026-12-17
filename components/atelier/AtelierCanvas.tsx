@@ -14,6 +14,7 @@ import { DressForm } from "./DressForm";
 import { FabricRoll } from "./FabricRoll";
 import { useFabricMaps } from "./fabric";
 import { Garment } from "./Garment";
+import { GarmentFinish } from "./GarmentFinish";
 import { PatternPieces } from "./PatternPieces";
 import { Pins } from "./Pins";
 import { SewingMachine } from "./SewingMachine";
@@ -80,6 +81,7 @@ const FabricScene = ({ layout, cutPath }: SceneProps) => {
       <DressForm>
         <TapeMeasure />
         <Pins />
+        <GarmentFinish layout={layout} maps={maps} />
         <Buttons layout={layout} />
       </DressForm>
       <Garment layout={layout} maps={maps} cutPath={cutPath} />

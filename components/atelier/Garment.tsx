@@ -87,7 +87,12 @@ export const Garment = ({
       mesh.matrix.copy(form.matrixWorld);
       mesh.matrixWorldNeedsUpdate = true;
 
-      const sampleAt = Math.max(p, bake.p0);
+      // After the last stored frame the cloth is settled. Keep the sample
+      // fixed during the turntable instead of rebuilding its denser normals
+      // on every scroll/ambient frame.
+      const frames = bake.panels[i]!;
+      const end = bake.p0 + (frames.firstFrame + frames.frames.length - 1) * bake.frameP;
+      const sampleAt = Math.min(Math.max(p, bake.p0), end);
       const settled = lift >= 1 ? sampleAt : p;
       if (settled === piece.last) return;
       piece.last = settled;

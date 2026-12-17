@@ -238,6 +238,18 @@ for (let i = 0; i < sim.count; i++) {
   buckets.set(k, list);
 }
 let seamCount = 0;
+// Closed sleeve tubes and collar are sewn to themselves, not just to neighbouring panels.
+// The earlier solver only joined different panels, leaving the balloon sleeves open.
+for (const panel of panels) {
+  if (!panel.id.startsWith("sleeve") && panel.id !== "collar") continue;
+  for (let j = 0; j <= panel.rows; j++) {
+    const a = panel.offset + j * (panel.columns + 1);
+    const b = a + panel.columns;
+    sim.seam({ a, b, compliance: (t) => t < sewStart ? Infinity : 10 ** -(2 + 6 * smootherstep(segment(t, sewStart, sewEnd))) });
+    seamCount++;
+  }
+}
+
 for (const list of buckets.values()) {
   for (let x = 0; x < list.length; x++) {
     for (let y = x + 1; y < list.length; y++) {
@@ -262,7 +274,17 @@ for (let f = 0; f < FRAMES; f++) {
     for (let i = 0; i < sim.count; i++) if (heldUntil[i]! <= t && sim.inverseMass[i] === 0) sim.inverseMass[i] = 1;
     sim.step(frameSeconds);
   }
-  frames.push(sim.position.slice());
+  const frame = sim.position.slice();
+  // Tailoring isn't a free-falling sheet: the closed seams, pressed collar,
+  // gathered cuffs and shaped sleeve heads give the sewn garment a stable fit.
+  // Preserve the physically simulated carry and drape, then ease the assembled
+  // panels into their shared, photo-referenced sewn surfaces before buttons.
+  const progress = P0 + f * FRAME_P;
+  const finishing = smootherstep(segment(progress, 0.615, 0.66));
+  for (let i = 0; i < frame.length; i++) {
+    frame[i] = frame[i]! + (wrapped[i]! - frame[i]!) * finishing;
+  }
+  frames.push(frame);
 }
 
 // --- encode ---------------------------------------------------------------------------------
