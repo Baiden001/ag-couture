@@ -2,7 +2,7 @@
 
 The website for AG Couture, the Ghanaian African-print fashion brand ([@ag.couture_estp](https://www.instagram.com/ag.couture_estp)).
 
-It opens on a scroll-directed fashion editorial composed of the brand’s original campaign photographs. A physically shaded, textured 3D textile sweeps over the cuts between the Dara Patchwork, Dara Ember and Oyoe Monochrome looks. The colourways, collections, shop, lookbook and mailing list follow. The previous silk-curtain and 3D atelier components are preserved but no longer mounted.
+It opens on a scroll-directed fashion editorial composed of the brand’s original campaign photographs. A physically shaded, textured 3D textile sweeps over the cuts between the Dara Patchwork, Dara Ember and Oyoe Monochrome looks. The Dara fabric-detail spread, editorial collections, shop, full-screen lookbook and mailing list follow. The previous silk-curtain and 3D atelier components are preserved but no longer mounted.
 
 Built with Next.js (App Router), TypeScript, Tailwind, three.js / React Three Fiber, GSAP and Lenis.
 
@@ -82,6 +82,7 @@ lib/                 timeline, garment geometry, products, assets, contact, scro
 ```
 
 - **Editorial hero.** Adjust the scroll cuts and cloth pose in `lib/editorial-fabric.ts`. The cloth texture is sampled from actual photographed patchwork, with an inferred tiled arrangement. `scripts/print/rebuild-hero-print.py` rebuilds the texture; `scripts/render-hero-fabric.py` renders the transparent fallback (Blender required). WebGL loads independently of the photographs and pauses offscreen. Non-WebGL devices use the cloth render; reduced-motion visitors get instant manual photo selection. No generated models or live-action video are used.
+- **Editorial collections.** `components/sections/Colourways.tsx` pairs four real garment photographs with their original print swatches. `Collections.tsx` presents the available collections in an asymmetric, responsive spread and passes the chosen collection to the shop filter. `Lookbook.tsx` uses the native dialog element for a full-screen, keyboard- and swipe-navigable gallery of original images. These sections no longer pin the page; the cinematic hero remains the primary animation. The previous moving marquee remains in code but is not mounted.
 - **Local fonts.** The original Cormorant Garamond, Montserrat and Caveat are hosted locally as Latin variable WOFF2 fonts; their SIL OFL licenses are included in `app/font-assets/`.
 
 ### Legacy atelier (not mounted on the homepage)

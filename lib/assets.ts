@@ -19,10 +19,10 @@ const photo = (name: string, width: number, height: number, alt: string): Photo 
 export const PHOTOS = {
   daraPatchwork: photo("dara-patchwork", 1170, 1200, "Model in the Dara dress in patchwork print, holding a fan"),
   daraBlue: photo("dara-blue", 1170, 1200, "Dara dress in blue and gold sunflower print"),
-  daraMono: photo("dara-mono", 920, 1200, "Dara dress in rust and black ember print"),
-  daraGreen: photo("dara-green", 1170, 1200, "Dara dress in green garden print"),
+  daraMono: photo("dara-mono", 1170, 1200, "Dara dress in rust and grey Ember print"),
+  daraGreen: photo("dara-green", 920, 1200, "Dara dress in green garden print"),
   daraDuo: photo("dara-duo", 1170, 1200, "Two models in Dara dresses"),
-  oyoeBubu: photo("oyoe-bubu", 1170, 1200, "Oyoe bubu in black and gold print"),
+  oyoeBubu: photo("oyoe-bubu", 1170, 1200, "Oyoe bubu in black and white print"),
   bubuPurple: photo("bubu-purple", 382, 415, "Oyoe bubu in violet print"),
   setPatch: photo("set-patch", 382, 415, "Patchwork two-piece set"),
   shirtdressGold: photo("shirtdress-gold", 382, 415, "Gold print shirt-dress"),

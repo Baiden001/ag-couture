@@ -5,7 +5,6 @@ import { Footer } from "@/components/sections/Footer";
 import { Join } from "@/components/sections/Join";
 import { Lookbook } from "@/components/sections/Lookbook";
 import { Manifesto } from "@/components/sections/Manifesto";
-import { Marquee } from "@/components/sections/Marquee";
 import { Nav } from "@/components/sections/Nav";
 import { Shop } from "@/components/sections/Shop";
 import { SmoothScroll } from "@/components/sections/SmoothScroll";
@@ -21,7 +20,6 @@ const HomePage = () => (
       <span id="top" />
       <EditorialHero />
       <Colourways />
-      <Marquee />
       <Manifesto />
       <Collections />
       <Shop />
