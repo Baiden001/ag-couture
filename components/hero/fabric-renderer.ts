@@ -1,17 +1,20 @@
 import {
   AmbientLight, BufferAttribute, BufferGeometry, DirectionalLight, DoubleSide, Group, HemisphereLight,
-  Mesh, MeshPhysicalMaterial, OrthographicCamera, RepeatWrapping, Scene, SRGBColorSpace,
-  TextureLoader, WebGLRenderer, NoColorSpace, Color, Vector2, ACESFilmicToneMapping,
+  Mesh, MeshPhysicalMaterial, PerspectiveCamera, MirroredRepeatWrapping, RepeatWrapping, Scene, SRGBColorSpace,
+  TextureLoader, WebGLRenderer, NoColorSpace, Color, Vector2, ACESFilmicToneMapping, PCFShadowMap,
+  type Texture,
 } from "three";
-import { CLOTH_COLUMNS, CLOTH_ROWS, fabricPoseAt, fabricVertex } from "@/lib/editorial-fabric";
+import { CLOTH_COLUMNS, CLOTH_ROWS, fabricPoseAt, writeFabricMesh, STILL_FABRIC, TEXTILES, TEXTILE_ASSETS,
+  type FabricInteraction, type Textile } from "@/lib/editorial-fabric";
 import { isSoftwareRenderer, webglContextOptions } from "@/lib/webgl";
 
 export type FabricRenderer = {
-  readonly draw: (progress: number, time: number, arrival: number) => void;
+  readonly draw: (progress: number, time: number, arrival: number, interaction?: FabricInteraction) => void;
   readonly dispose: () => void;
 };
 
-/** A single lightweight, physically shaded fabric surface; no fashion model is generated. */
+/** One woven cotton surface, with a real perspective approach and self-shadowing.
+ * Original fashion photographs remain separate from the render. */
 export async function mountFabricRenderer(host: HTMLElement): Promise<FabricRenderer> {
   const canvas = document.createElement("canvas");
   const context = canvas.getContext("webgl2", { alpha: true, antialias: true, powerPreference: "low-power", ...webglContextOptions() });
@@ -29,23 +32,39 @@ export async function mountFabricRenderer(host: HTMLElement): Promise<FabricRend
   renderer.setClearColor(0x000000, 0);
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.12;
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.6));
+  renderer.toneMappingExposure = 1.02;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = PCFShadowMap;
   canvas.className = "editorial-fabric-canvas";
   canvas.setAttribute("aria-hidden", "true");
 
   const scene = new Scene();
-  const camera = new OrthographicCamera(-1, 1, 0.5, -0.5, 0.01, 15);
-  camera.position.set(0, 0, 4);
-  const soft = new AmbientLight("#fff2df", 0.64);
-  const hemi = new HemisphereLight("#fff5e6", "#4a2730", 0.62);
-  const key = new DirectionalLight("#fff1d8", 2.45);
-  key.position.set(-1.0, 1.16, 2.4);
-  const fill = new DirectionalLight("#e4edff", 0.55);
-  fill.position.set(1.3, -0.6, 1.4);
-  const rim = new DirectionalLight("#ffdbb0", 1.7);
-  rim.position.set(0.7, 0.9, -1.7);
-  scene.add(soft, hemi, key, fill, rim);
+  // One world unit at the resting plane fills the viewport height. Moving
+  // toward z=.7 during the wipe produces a genuine perspective macro view.
+  const cameraDistance = 3.2;
+  const camera = new PerspectiveCamera(2 * Math.atan(.5 / cameraDistance) * 180 / Math.PI, 1, 0.08, 12);
+  camera.position.set(0, 0, cameraDistance);
+  const ambient = new AmbientLight("#fff2df", 0.40);
+  const hemi = new HemisphereLight("#fff5eb", "#54343b", 0.66);
+  const key = new DirectionalLight("#fff0dc", 2.15);
+  key.position.set(-1.1, 1.25, 2.5);
+  key.castShadow = true;
+  const shadowSize = host.clientWidth < 650 ? 512 : 1024;
+  key.shadow.mapSize.set(shadowSize, shadowSize);
+  key.shadow.camera.left = -2.0;
+  key.shadow.camera.right = 2.0;
+  key.shadow.camera.top = 2.0;
+  key.shadow.camera.bottom = -2.0;
+  key.shadow.camera.near = 0.1;
+  key.shadow.camera.far = 7;
+  key.shadow.bias = -0.0003;
+  key.shadow.normalBias = 0.012;
+  const fill = new DirectionalLight("#dae6fc", 0.44);
+  fill.position.set(1.4, -0.5, 1.3);
+  const rim = new DirectionalLight("#ffdfb2", 1.08);
+  rim.position.set(0.6, 1.0, -1.6);
+  scene.add(ambient, hemi, key, fill, rim, key.target);
 
   const positions = new Float32Array((CLOTH_COLUMNS + 1) * (CLOTH_ROWS + 1) * 3);
   const uv = new Float32Array((CLOTH_COLUMNS + 1) * (CLOTH_ROWS + 1) * 2);
@@ -53,8 +72,8 @@ export async function mountFabricRenderer(host: HTMLElement): Promise<FabricRend
   for (let j = 0; j <= CLOTH_ROWS; j++) {
     for (let i = 0; i <= CLOTH_COLUMNS; i++) {
       const index = j * (CLOTH_COLUMNS + 1) + i;
-      uv[index * 2] = i / CLOTH_COLUMNS * 2.4;
-      uv[index * 2 + 1] = j / CLOTH_ROWS * 0.95;
+      uv[index * 2] = i / CLOTH_COLUMNS;
+      uv[index * 2 + 1] = j / CLOTH_ROWS;
       if (i < CLOTH_COLUMNS && j < CLOTH_ROWS) {
         const a = index, b = index + 1, c = index + CLOTH_COLUMNS + 1, d = c + 1;
         indices.push(a, b, c, b, d, c);
@@ -67,69 +86,95 @@ export async function mountFabricRenderer(host: HTMLElement): Promise<FabricRend
   geometry.setAttribute("uv", new BufferAttribute(uv, 2));
   geometry.setIndex(indices);
   const loader = new TextureLoader();
-  let print, normal;
+  const loaded: Texture[] = [];
+  const load = async (path: string) => { const tex = await loader.loadAsync(path); loaded.push(tex); return tex; };
+  let maps: Record<Textile, Texture>, normal: Texture, roughness: Texture;
   try {
-    [print, normal] = await Promise.all([
-      loader.loadAsync("/hero/dara-fabric.webp"),
-      loader.loadAsync("/atelier/poplin-normal.jpg"),
+    const [patchwork, ember, oyoe, weave, rough] = await Promise.all([
+      ...TEXTILES.map((name) => load(TEXTILE_ASSETS[name].map)),
+      load("/atelier/poplin-normal.jpg"),
+      load("/atelier/poplin-rough.jpg"),
     ]);
+    maps = { patchwork: patchwork!, ember: ember!, oyoe: oyoe! };
+    normal = weave!; roughness = rough!;
   } catch (error) {
+    loaded.forEach((tex) => tex.dispose());
     geometry.dispose();
     renderer.dispose();
     renderer.forceContextLoss();
     throw error;
   }
-  for (const texture of [print, normal]) {
+  for (const textile of TEXTILES) {
+    const texture = maps[textile];
+    texture.wrapS = texture.wrapT = textile === "patchwork" ? RepeatWrapping : MirroredRepeatWrapping;
+    const [repeatX, repeatY] = TEXTILE_ASSETS[textile].repeat;
+    texture.repeat.set(repeatX, repeatY);
+    texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    texture.colorSpace = SRGBColorSpace;
+  }
+  for (const texture of [normal, roughness]) {
     texture.wrapS = texture.wrapT = RepeatWrapping;
     texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-    texture.colorSpace = texture === print ? SRGBColorSpace : NoColorSpace;
+    texture.colorSpace = NoColorSpace;
+    texture.repeat.set(6.0, 2.4);
   }
-  normal.repeat.set(2.1, 2.1);
   const material = new MeshPhysicalMaterial({
-    map: print, normalMap: normal, normalScale: new Vector2(0.34, 0.34),
-    side: DoubleSide, roughness: 0.76, metalness: 0, sheen: 0.18,
-    sheenRoughness: 0.78, sheenColor: new Color("#d5c5b2"), specularIntensity: 0.30,
+    map: maps.patchwork, normalMap: normal, normalScale: new Vector2(0.35, 0.35),
+    roughnessMap: roughness, side: DoubleSide, roughness: 0.90, metalness: 0,
+    sheen: 0.23, sheenRoughness: 0.82, sheenColor: new Color("#d8c6b2"), specularIntensity: 0.20,
   });
   const cloth = new Mesh(geometry, material);
   cloth.frustumCulled = false;
+  cloth.castShadow = true;
+  cloth.receiveShadow = true;
   const group = new Group();
   group.add(cloth);
   scene.add(group);
   let aspect = 1;
   let lastT = Number.NaN;
+  let lastMomentum = 0;
+  let lastFrame = -1;
+  let currentTextile: Textile = "patchwork";
   const resize = () => {
     const w = Math.max(1, host.clientWidth);
     const h = Math.max(1, host.clientHeight);
     aspect = w / h;
-    camera.left = -aspect / 2;
-    camera.right = aspect / 2;
+    camera.aspect = aspect;
     camera.updateProjectionMatrix();
     renderer.setSize(w, h, false);
     lastT = Number.NaN;
+    lastFrame = -1;
   };
   const observer = new ResizeObserver(resize);
   observer.observe(host);
   resize();
   host.appendChild(canvas);
 
-  const draw = (progress: number, time: number, arrival: number) => {
-    const pose = fabricPoseAt(progress, arrival);
+  const draw = (progress: number, time: number, arrival: number, interaction: FabricInteraction = STILL_FABRIC) => {
+    const pose = fabricPoseAt(progress, arrival, interaction);
     canvas.style.opacity = String(pose.opacity);
     if (pose.opacity < 0.002) return;
-    group.position.set(pose.x * aspect, pose.y, 0);
-    group.rotation.z = pose.angle;
+    // One render per twentieth to thirtieth of a second, including the shadow
+    // pass. The user's input itself is damped at the browser's native rate.
+    const frame = Math.floor(time * 30);
+    if (frame === lastFrame) return;
+    lastFrame = frame;
+    if (currentTextile !== pose.textile) {
+      currentTextile = pose.textile;
+      material.map = maps[currentTextile];
+    }
+    const perspective = (cameraDistance - pose.z) / cameraDistance;
+    group.position.set(pose.x * aspect * perspective, pose.y * perspective, pose.z);
+    group.rotation.set(pose.tiltX, pose.tiltY, pose.angle);
     group.scale.setScalar(pose.scale);
-    // Recompute the modest mesh at 30 fps, not on every high-refresh rAF.
-    const sampled = Math.floor(time * 30) / 30;
-    if (sampled !== lastT) {
+    key.position.set(-1.08 + interaction.pointerX * .20 + interaction.momentum * .09, 1.25 + interaction.pointerY * .12, 2.5);
+    key.intensity = 2.15 + pose.macro * .15;
+    material.normalScale.setScalar(.35 + pose.macro * .08);
+    const sampled = frame / 30;
+    if (sampled !== lastT || Math.abs(lastMomentum - interaction.momentum) > .008) {
       lastT = sampled;
-      let k = 0;
-      for (let j = 0; j <= CLOTH_ROWS; j++) for (let i = 0; i <= CLOTH_COLUMNS; i++) {
-        const [x, y, z] = fabricVertex(i / CLOTH_COLUMNS, j / CLOTH_ROWS, sampled);
-        positions[k++] = x;
-        positions[k++] = y;
-        positions[k++] = z;
-      }
+      lastMomentum = interaction.momentum;
+      writeFabricMesh(positions, sampled, interaction.momentum);
       position.needsUpdate = true;
       geometry.computeVertexNormals();
     }
@@ -141,8 +186,8 @@ export async function mountFabricRenderer(host: HTMLElement): Promise<FabricRend
       observer.disconnect();
       geometry.dispose();
       material.dispose();
-      print.dispose();
-      normal.dispose();
+      loaded.forEach((texture) => texture.dispose());
+      key.shadow.map?.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
       canvas.remove();

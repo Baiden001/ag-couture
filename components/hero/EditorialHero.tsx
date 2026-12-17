@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { PHOTOS, type PhotoKey } from "@/lib/assets";
-import { fabricPoseAt, HERO_LOOKS, heroLookAt, heroRevealAt } from "@/lib/editorial-fabric";
-import { clamp } from "@/lib/easing";
+import { advanceFabricSpring, fabricPoseAt, HERO_LOOKS, heroLookAt, heroMaskAt, heroRevealAt, STILL_FABRIC, TEXTILE_ASSETS, TEXTILES, type FabricInteraction } from "@/lib/editorial-fabric";
+import { clamp, damp } from "@/lib/easing";
 import { setNavTone } from "@/lib/nav-tone";
 import { scrollToOffset, scrollToTarget } from "@/lib/scroll";
 import { useReducedMotion } from "@/lib/useReducedMotion";
@@ -48,7 +48,21 @@ export const EditorialHero = () => {
     let p = 0;
     let latest = 0;
     let isVisible = true;
-    let start = performance.now();
+    const start = performance.now();
+    let lastFrame = start;
+    let pointerTargetX = 0, pointerTargetY = 0;
+    let pointerX = 0, pointerY = 0;
+    let inertia = { displacement: 0, velocity: 0 };
+    const visual = host.parentElement!;
+    const pointingDevice = window.matchMedia("(hover: hover) and (pointer: fine)");
+    const pointerMove = (event: PointerEvent) => {
+      if (!pointingDevice.matches || event.pointerType === "touch") return;
+      const bounds = visual.getBoundingClientRect();
+      pointerTargetX = clamp((event.clientX - bounds.left) / Math.max(1, bounds.width) * 2 - 1, -1, 1);
+      pointerTargetY = clamp(1 - (event.clientY - bounds.top) / Math.max(1, bounds.height) * 2, -1, 1);
+    };
+    const pointerLeave = () => { pointerTargetX = pointerTargetY = 0; };
+    const interaction = (): FabricInteraction => ({ pointerX, pointerY, momentum: inertia.displacement });
 
     const select = (index: number) => {
       if (current.current === index) return;
@@ -60,7 +74,7 @@ export const EditorialHero = () => {
       frames.current.forEach((frame, index) => {
         if (!frame) return;
         const reveal = heroRevealAt(progress, index);
-        frame.style.clipPath = index === 0 ? "inset(0)" : `inset(0 ${(1 - reveal) * 100}% 0 0 round 0px)`;
+        frame.style.clipPath = heroMaskAt(progress, index);
         const local = index === 0 ? clamp(progress / 0.43) : clamp(reveal);
         frame.style.setProperty("--shot-zoom", String(1.035 + local * 0.035));
       });
@@ -75,12 +89,14 @@ export const EditorialHero = () => {
       setNavTone(section.getBoundingClientRect().bottom > 72 ? "light-on-dark" : "solid");
     };
 
-    const paintPoster = (time: number, arrival: number) => {
-      const pose = fabricPoseAt(p, arrival);
-      const size = host.clientHeight * 1.9 * pose.scale;
+    const paintPoster = (time: number, arrival: number, motion: FabricInteraction = STILL_FABRIC) => {
+      const pose = fabricPoseAt(p, arrival, motion);
+      const perspective = 3.2 / (3.2 - pose.z);
+      const size = host.clientHeight * 2.0 * pose.scale * perspective;
+      fallback.dataset.textile = pose.textile;
       fallback.style.width = `${size}px`;
       fallback.style.opacity = String(pose.opacity);
-      fallback.style.transform = `translate3d(calc(-50% + ${pose.x * host.clientWidth}px), calc(-50% - ${pose.y * host.clientHeight}px + ${Math.sin(time * 0.8) * 3}px),0) rotate(${-pose.angle}rad)`;
+      fallback.style.transform = `translate3d(calc(-50% + ${pose.x * host.clientWidth}px), calc(-50% - ${pose.y * host.clientHeight}px + ${Math.sin(time * 0.6) * 2}px),0) rotate(${-pose.angle}rad) perspective(850px) rotateX(${pose.tiltX}rad) rotateY(${pose.tiltY}rad)`;
     };
 
     // A normal, immediately usable first screen is server rendered. Only the
@@ -90,6 +106,8 @@ export const EditorialHero = () => {
       current.current = 0;
       setLook(0);
       paintPhotos(0);
+      visual.style.removeProperty("--shot-shift-x");
+      visual.style.removeProperty("--shot-shift-y");
       window.addEventListener("scroll", measure, { passive: true });
       measure();
       return () => window.removeEventListener("scroll", measure);
@@ -97,17 +115,28 @@ export const EditorialHero = () => {
 
     const tick = (now: number) => {
       if (disposed) return;
+      const dt = clamp((now - lastFrame) / 1000, 0.001, 0.065);
+      lastFrame = now;
       if (isVisible && !document.hidden) {
         const time = (now - start) / 1000;
-        const arrival = clamp(time / 1.65);
-        p += (latest - p) * 0.15;
+        const arrival = clamp(time / 1.8);
+        const previous = p;
+        p = damp(p, latest, 12, dt);
+        const scrollEnergy = clamp((p - previous) / dt * .36, -1, 1);
+        inertia = advanceFabricSpring(inertia, scrollEnergy, dt);
+        pointerX = damp(pointerX, pointerTargetX, 5.5, dt);
+        pointerY = damp(pointerY, pointerTargetY, 5.5, dt);
+        // The photo moves by just a few pixels; its real features are never
+        // warped. The cloth gets the larger perspective response.
+        visual.style.setProperty("--shot-shift-x", `${pointerX * -5}px`);
+        visual.style.setProperty("--shot-shift-y", `${pointerY * 4 + inertia.displacement * 3}px`);
         if (Math.abs(p - latest) < 0.0002) p = latest;
         if (p !== renderedProgress.current) {
           renderedProgress.current = p;
           paintPhotos(p);
         }
-        if (renderer) renderer.draw(p, time, arrival);
-        else paintPoster(time, arrival);
+        if (renderer) renderer.draw(p, time, arrival, interaction());
+        else paintPoster(time, arrival, interaction());
       }
       raf = requestAnimationFrame(tick);
     };
@@ -122,13 +151,16 @@ export const EditorialHero = () => {
     paintPoster(0, 0);
     window.addEventListener("scroll", measure, { passive: true });
     window.addEventListener("resize", measure, { passive: true });
+    visual.addEventListener("pointermove", pointerMove, { passive: true });
+    visual.addEventListener("pointerleave", pointerLeave, { passive: true });
     const observer = new ResizeObserver(measure);
     observer.observe(section);
     const onLost = (event: Event) => {
       event.preventDefault();
       if (renderer) {
-        renderer.dispose();
+        const lost = renderer;
         renderer = undefined;
+        lost.dispose();
         fallback.hidden = false;
       }
     };
@@ -138,7 +170,7 @@ export const EditorialHero = () => {
       .then((instance) => {
         if (disposed) { instance.dispose(); return; }
         renderer = instance;
-        renderer.draw(p, (performance.now() - start) / 1000, clamp((performance.now() - start) / 1650));
+        renderer.draw(p, (performance.now() - start) / 1000, clamp((performance.now() - start) / 1800), interaction());
         fallback.hidden = true;
       })
       .catch(() => { /* The offline cloth render and original photography remain visible. */ });
@@ -151,6 +183,10 @@ export const EditorialHero = () => {
       window.removeEventListener("scroll", measure);
       window.removeEventListener("resize", measure);
       host.removeEventListener("webglcontextlost", onLost, true);
+      visual.removeEventListener("pointermove", pointerMove);
+      visual.removeEventListener("pointerleave", pointerLeave);
+      visual.style.removeProperty("--shot-shift-x");
+      visual.style.removeProperty("--shot-shift-y");
       renderer?.dispose();
       fallback.hidden = false;
     };
@@ -203,10 +239,12 @@ export const EditorialHero = () => {
             })}
           </div>
           <div ref={fabricHost} className="editorial-fabric" aria-hidden="true">
-            <div ref={poster} className="editorial-fabric-poster">
-              {/* Offline render of the actual fabric geometry, transparent at the edges. */}
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/hero/fabric-poster.webp" alt="" draggable={false} />
+            <div ref={poster} className="editorial-fabric-poster" data-textile="patchwork">
+              {/* Offline renders of the same cloth surface, transparent at the edges. */}
+              {TEXTILES.map((textile) => (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img key={textile} data-textile={textile} src={TEXTILE_ASSETS[textile].poster} alt="" draggable={false} />
+              ))}
             </div>
           </div>
           <div className="editorial-image-shade" aria-hidden="true" />

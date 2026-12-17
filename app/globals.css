@@ -371,8 +371,7 @@
 .editorial-shot {
   object-fit: cover;
   object-position: var(--shot-position, 50% 20%);
-  transform: scale(var(--shot-zoom));
-  filter: saturate(.96);
+  transform: translate3d(var(--shot-shift-x, 0px), var(--shot-shift-y, 0px), 0) scale(var(--shot-zoom));
   will-change: transform;
 }
 .editorial-fabric { z-index: 2; pointer-events: none; }
@@ -387,7 +386,10 @@
   will-change: transform, opacity;
   pointer-events: none;
 }
-.editorial-fabric-poster img { display: block; width: 100%; height: auto; }
+.editorial-fabric-poster img { display: none; width: 100%; height: auto; }
+.editorial-fabric-poster[data-textile="patchwork"] img[data-textile="patchwork"],
+.editorial-fabric-poster[data-textile="ember"] img[data-textile="ember"],
+.editorial-fabric-poster[data-textile="oyoe"] img[data-textile="oyoe"] { display: block; }
 .editorial-hero[data-motion="off"] .editorial-fabric { display: none; }
 .editorial-image-shade { position: absolute; z-index: 3; inset: 0; pointer-events: none; background: linear-gradient(180deg, transparent 66%, rgba(30,14,19,.16) 82%, rgba(28,10,15,.69) 100%); }
 .editorial-caption {
