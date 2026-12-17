@@ -60,7 +60,7 @@ Width and height matter: they reserve space so the page doesn't jump while image
 
 - `PHOTOS` holds the product, collection and lookbook photos. `daraPatchwork` is also the photo that opens in pleats at the end of the atelier.
 - `FABRICS` holds the print swatches. `fab-patch.jpg` is also the print on the 3D fabric.
-- `ATELIER_STILLS` (`public/img/atelier/stage-1…5.jpg`) are renders of the 3D scene, shown to visitors who prefer reduced motion or whose device can't run it. Replace them if the 3D scene changes.
+- `ATELIER_STILLS` (`public/img/atelier/stage-1…5.jpg`) are renders of the 3D scene, shown to visitors who prefer reduced motion or whose device can't run it. Replace them if the 3D scene changes. The finished-garment still (stage 5) was re-rendered with the updated dress; stages 1–4 should be recaptured from the live WebGL scene when its next visual pass is complete.
 
 ## Deploying to Vercel
 
@@ -90,8 +90,8 @@ lib/                 timeline, garment geometry, products, assets, contact, scro
 The studio is built from scans, so nothing in it is a toy:
 
 - **Props** (`public/atelier/models/`): a photoscanned adjustable dress form on an oak base and steel pole, scanned tailor's shears (their own open/close animation is scrubbed in time with the cutting), and an antique treadle sewing machine whose needle bar, hand wheel and drive wheel move with every stitch. They come from Sketchfab; `MODEL_CREDITS` in `lib/assets.ts` lists the authors and licences, and the footer shows them as the CC BY licences require.
-- **Room and materials** (`ATELIER_SCANS`): a Poly Haven studio HDRI, oak floor and table, and a scanned cotton poplin weave (all CC0). The Dara print is generated: `scripts/print/make-print.py` draws the patchwork and `scripts/print/waxify.py` adds the hand-cut wobble, wax crackle and uneven dye of a real wax print.
-- **The dress is simulated cloth.** `scripts/bake-cloth.ts` runs the nine panels through a cloth solver (`lib/cloth-sim.ts`): they're carried from the table, draped on the form, pinned and sewn closed. The result is baked into `public/atelier/cloth.bin` (about 0.7 MB) and played back by scroll (`components/atelier/clothBake.ts`, `Garment.tsx`).
+- **Room and materials** (`ATELIER_SCANS`): a Poly Haven studio HDRI, oak floor and table, and a scanned cotton poplin weave (all CC0). The Dara print is reconstructed from unobstructed, perspective-corrected printed cells of the actual patchwork product photograph. Run `python scripts/print/rebuild-dara.py` (Pillow required) to regenerate it; the repeat arrangement approximates the worn-fabric photograph until a flat swatch scan is available.
+- **The dress is simulated cloth.** `scripts/bake-cloth.ts` runs the nine panels through a cloth solver (`lib/cloth-sim.ts`): they're carried from the table, draped on the form, pinned and sewn closed. After sewing, the solver eases each panel into the photo-referenced finished silhouette, including closed balloon sleeves and a fitted continuous waist. The result is baked into `public/atelier/cloth.bin` (about 1.3 MB) and played back by scroll (`components/atelier/clothBake.ts`, `Garment.tsx`).
 - **The body is the scan.** `lib/form-profile.json` is the scanned form's measured surface. The pattern (`lib/garment-geometry.ts`), the pins, the tape measure and the cloth collisions all follow it.
 
 To change a model, edit `scripts/prepare-models.mjs` and rebuild:

@@ -65,7 +65,7 @@ export const ATELIER_STILLS = [
  */
 export const ATELIER_SCANS = {
   studio: "/atelier/studio.hdr",
-  /** Seamless recreation of the Dara patchwork wax print (60 cm repeat) for the 3D cloth. */
+  /** Seamless 60 cm repeat reconstructed from actual Dara product-photo print cells. */
   print: { src: "/atelier/dara-print.jpg", size: 0.6 },
   poplin: { normal: "/atelier/poplin-normal.jpg", roughness: "/atelier/poplin-rough.jpg", size: 0.29 },
   oakFloor: {

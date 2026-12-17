@@ -50,12 +50,12 @@ export const createCottonMaterial = (maps: FabricMaps, options: { map?: Texture 
   new MeshPhysicalMaterial({
     map: options.map ?? maps.print,
     normalMap: maps.weave,
-    normalScale: new Vector2(1.4, 1.4),
+    normalScale: new Vector2(0.48, 0.48),
     roughnessMap: maps.weaveRoughness,
     roughness: 1,
-    sheen: 0.85,
-    sheenRoughness: 0.55,
-    sheenColor: new Color("#e9d2b6"),
-    specularIntensity: 0.35,
-    envMapIntensity: 0.8,
+    sheen: 0.22,
+    sheenRoughness: 0.78,
+    sheenColor: new Color("#b3a99b"),
+    specularIntensity: 0.27,
+    envMapIntensity: 0.68,
   });

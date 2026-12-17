@@ -3,56 +3,56 @@
   "frameP": 0.0035,
   "frames": 59,
   "min": [
-    -9.38703727722168,
-    0.4864225387573242,
-    -6.06240177154541
+    -9.761128425598145,
+    0.4171634018421173,
+    -6.24091911315918
   ],
   "scale": 0.0008,
   "offset": 32500,
   "panels": [
     {
       "id": "bodiceFrontRight",
-      "vertexCount": 285,
+      "vertexCount": 575,
       "firstFrame": 1
     },
     {
       "id": "bodiceFrontLeft",
-      "vertexCount": 285,
+      "vertexCount": 575,
       "firstFrame": 3
     },
     {
       "id": "bodiceBack",
-      "vertexCount": 525,
+      "vertexCount": 1127,
       "firstFrame": 5
     },
     {
       "id": "skirtFrontRight",
-      "vertexCount": 703,
+      "vertexCount": 1125,
       "firstFrame": 7
     },
     {
       "id": "skirtFrontLeft",
-      "vertexCount": 703,
+      "vertexCount": 1125,
       "firstFrame": 9
     },
     {
       "id": "skirtBack",
-      "vertexCount": 1295,
+      "vertexCount": 2205,
       "firstFrame": 11
     },
     {
       "id": "sleeveRight",
-      "vertexCount": 675,
+      "vertexCount": 1517,
       "firstFrame": 13
     },
     {
       "id": "sleeveLeft",
-      "vertexCount": 675,
+      "vertexCount": 1517,
       "firstFrame": 15
     },
     {
       "id": "collar",
-      "vertexCount": 123,
+      "vertexCount": 582,
       "firstFrame": 17
     }
   ]
