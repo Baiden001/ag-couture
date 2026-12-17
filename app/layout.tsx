@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: "AG Couture — Esteem Personified",
   description:
-    "African print couture, designed and sewn in Ghana. Follow one Dara dress from the cutting table to you, then shop the Dara, Oyoe and Tando collections.",
+    "African print couture, designed and sewn in Ghana. Discover the Dara, Oyoe and Tando collections through original AG Couture campaign photography.",
   openGraph: {
     title: "AG Couture — Esteem Personified",
     description: "African print couture, made in Ghana.",

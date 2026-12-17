@@ -43,3 +43,12 @@ export const scrollToTarget = (target: string | HTMLElement): void => {
   const element = typeof target === "string" ? document.querySelector(target) : target;
   element?.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth" });
 };
+
+/** The campaign's look buttons use the same scroll clock as the wheel/touch. */
+export const scrollToOffset = (top: number): void => {
+  if (lenis) {
+    lenis.scrollTo(top, { duration: 1.35 });
+    return;
+  }
+  window.scrollTo({ top, behavior: prefersReducedMotion() ? "instant" : "smooth" });
+};

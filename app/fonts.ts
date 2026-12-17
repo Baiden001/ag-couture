@@ -1,25 +1,27 @@
-import { Caveat, Cormorant_Garamond, Montserrat } from "next/font/google";
+import localFont from "next/font/local";
 
-export const cormorant = Cormorant_Garamond({
-  subsets: ["latin"],
-  weight: ["500", "600"],
-  style: ["normal", "italic"],
+// The existing brand typefaces, served locally so the visual works without a
+// font-service request (and builds also work in offline environments).
+export const cormorant = localFont({
+  src: [
+    { path: "./font-assets/cormorant-garamond-latin-wght-normal.woff2", weight: "300 700", style: "normal" },
+    { path: "./font-assets/cormorant-garamond-latin-wght-italic.woff2", weight: "300 700", style: "italic" },
+  ],
   variable: "--font-cormorant",
   display: "swap",
 });
 
-export const montserrat = Montserrat({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+export const montserrat = localFont({
+  src: "./font-assets/montserrat-latin-wght-normal.woff2",
+  weight: "100 900",
   variable: "--font-montserrat",
   display: "swap",
 });
 
-export const caveat = Caveat({
-  subsets: ["latin"],
-  weight: ["500", "600"],
+export const caveat = localFont({
+  src: "./font-assets/caveat-latin-wght-normal.woff2",
+  weight: "400 700",
   variable: "--font-caveat",
   display: "swap",
-  // Handwriting only appears deep in the page (tailor's notes), so it shouldn't compete with the first paint.
   preload: false,
 });
